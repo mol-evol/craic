@@ -194,6 +194,39 @@ def test_simulation_is_reproducible_from_the_seed():
     assert a["true_rows"] == b["true_rows"]
 
 
+def test_indel_lengths_start_at_one():
+    """Geometric(0.5): half of all indels are a single residue, and the mean is 2.
+    (Until 0.5.15 a stray ``1 +`` made the shortest indel two residues long.)"""
+    rng = np.random.default_rng(0)
+    lengths = np.array([S._indel_length(rng, 0.0) for _ in range(20000)])
+    assert lengths.min() == 1
+    assert abs((lengths == 1).mean() - 0.5) < 0.02
+    assert abs(lengths.mean() - 2.0) < 0.05
+
+
+def test_a_true_alignment_contains_single_residue_gaps():
+    d = S.simulate(taxa=8, root_len=300, seed=1, indel_rate=2.0, bmax=0.3)
+    runs = [len(run) for r in d["true_rows"]
+            for run in "".join("-" if ch == "-" else " " for ch in r).split()]
+    assert 1 in runs
+
+
+def test_indels_arrive_in_continuous_time():
+    """No time, no indels; and the expected number grows with branch length
+    (about indel_rate x length/50 events per unit time)."""
+    rng = np.random.default_rng(3)
+    ctr = S._Ctr()
+    sites = [[ctr.new(float(i)), "A"] for i in range(500)]
+    assert S._evolve(sites, 0.0, rng, ctr, indel_rate=2.0) == sites
+    def events(t):
+        n = []
+        for _ in range(200):
+            out = S._evolve(sites, t, rng, ctr, indel_rate=2.0)
+            n.append(abs(len(out) - len(sites)) > 0 or [i for i, _ in out] != [i for i, _ in sites])
+        return np.mean(n)
+    assert events(0.01) < events(0.5)
+
+
 def test_rate_variation_changes_the_outcome():
     plain = S.simulate(taxa=5, root_len=120, seed=7)
     varied = S.simulate(taxa=5, root_len=120, seed=7, rate_alpha=0.3)

@@ -684,9 +684,12 @@ def test_file_and_edit_menus_group_actions():
                            "Save session", "Save session as…", "Save alignment as…",
                            "Export image…", "Export masked…",
                            "Export figure…", "Compare with alignment…", "History…"]
-    assert edit_labels == ["Copy", "Select all", "Sort by similarity", "Remove gap columns",
+    assert edit_labels == ["Undo", "Redo",
+                           "Copy", "Select all", "Sort by similarity", "Remove gap columns",
                            "Go to next ambiguous region", "Edit alignment", "Sequence groups",
                            "Annotations"]
+    edit_sc = {a.text(): a.shortcut().toString() for a in _menu(win, "Edit").actions()}
+    assert edit_sc["Undo"] == "Ctrl+Z" and edit_sc["Redo"] == "Ctrl+Shift+Z"
     sc = {a.text(): a.shortcut().toString() for a in _menu(win, "File").actions()}
     # Ctrl+S saves the *session*: it is the one that loses nothing, so it is what
     # a reflex should reach. Exporting the alignment alone is Ctrl+Shift+S.

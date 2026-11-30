@@ -8,8 +8,9 @@ benchmarking one.
 Evolves DNA down a random binary tree with JC69 substitutions and insertions /
 deletions, tracking the TRUE alignment (which residues are homologous) and the
 TRUE topology. Divergence is controlled by the branch-length range and indel
-load by ``indel_rate``. Because the homology of every residue is known exactly,
-this is the clean way to evaluate a per-column reliability score.
+load by ``indel_rate``; indels arrive in continuous time along each branch (see
+``_evolve``). Because the homology of every residue is known exactly, this is
+the clean way to evaluate a per-column reliability score.
 
 **A caveat that belongs in any write-up using these numbers.** The default
 generative model here — JC69, uniform base frequencies, one rate for every site,
@@ -54,12 +55,16 @@ def _subst(base: str, t: float, rng) -> str:
 def _indel_length(rng, zipf: float) -> int:
     """Indel length: geometric by default, Zipf (power-law) when ``zipf`` > 1.
 
-    Real indel length distributions are heavy-tailed; a geometric distribution
-    with p=0.5 almost never produces the long indels that make alignment hard.
+    The geometric distribution has p = 0.5: lengths 1, 2, 3, ... with
+    probabilities 1/2, 1/4, 1/8, ... (mean 2). NumPy's ``geometric`` already
+    starts at 1; until 0.5.15 a stray ``1 +`` made every indel at least two
+    residues long. Real indel length distributions are heavy-tailed, and a
+    geometric one almost never produces the long indels that make alignment
+    hard, hence the Zipf option (capped at 50).
     """
     if zipf and zipf > 1.0:
         return int(min(50, rng.zipf(zipf)))
-    return 1 + int(rng.geometric(0.5))
+    return int(rng.geometric(0.5))
 
 
 class _Ctr:
@@ -74,13 +79,27 @@ class _Ctr:
         return i
 
 
-def _evolve(sites, t, rng, ctr, indel_rate, rates=None, indel_zipf=0.0):
-    # ``rates`` gives each site id its own relative substitution rate, so that
-    # among-site rate variation is inherited consistently down the tree.
-    s = [[i, _subst(b, t * (rates.get(i, 1.0) if rates is not None else 1.0), rng)]
-         for i, b in sites]
-    n_events = rng.poisson(indel_rate * t * max(1, len(s) / 50))
-    for _ in range(int(n_events)):
+def _evolve(sites, t, rng, ctr, indel_rate, new_rate=None, rates=None, indel_zipf=0.0):
+    """Evolve one branch of length ``t``: insertions and deletions in continuous
+    time, then substitutions.
+
+    Indels arrive as a Poisson process whose rate is ``indel_rate`` events per 50
+    residues per unit branch length (at least ``indel_rate`` for short
+    sequences), recomputed after every event, so an insertion raises the rate
+    straight away. Each event is an insertion or a deletion with equal
+    probability. A residue present at the start of the branch then substitutes
+    over the whole branch; one inserted part-way substitutes only for the time
+    it has existed. ``rates`` gives each site id its own relative substitution
+    rate, so among-site rate variation is inherited down the tree, and
+    ``new_rate()`` draws one for an inserted site.
+    """
+    s = [[i, b] for i, b in sites]
+    born = {}                                    # site id -> time it was inserted
+    now = 0.0
+    while True:
+        now += rng.exponential(1.0 / (indel_rate * max(1.0, len(s) / 50))) if indel_rate > 0 else t
+        if now >= t:
+            break
         if rng.random() < 0.5 and len(s) > 2:                     # deletion
             L = min(len(s) - 1, _indel_length(rng, indel_zipf))
             k = rng.integers(0, len(s) - L + 1)
@@ -92,7 +111,15 @@ def _evolve(sites, t, rng, ctr, indel_rate, rates=None, indel_zipf=0.0):
             pr = ctr.pos[s[k][0]] if k < len(s) else (pl + 1.0)
             ins = [[ctr.new(pl + (m + 1) / (L + 1) * (pr - pl)), rng.choice(list(BASES))]
                    for m in range(L)]
+            for i, _ in ins:
+                born[i] = now
+                if rates is not None:
+                    rates[i] = new_rate()
             s[k:k] = ins
+    for site in s:
+        i = site[0]
+        exposure = t - born.get(i, 0.0)
+        site[1] = _subst(site[1], exposure * (rates.get(i, 1.0) if rates is not None else 1.0), rng)
     return s
 
 
@@ -104,9 +131,8 @@ def simulate(taxa: int = 8, root_len: int = 200, seed: int = 0,
     ``rate_alpha`` > 0 draws each site's relative substitution rate from a
     gamma(alpha, 1/alpha), i.e. among-site rate variation with mean 1; smaller
     alpha means more heterogeneity. ``indel_zipf`` > 1 replaces the geometric
-    indel-length distribution with a Zipf one. Both default to off, which
-    reproduces earlier results exactly; both should be exercised before claiming
-    a result generalises — see the module docstring.
+    indel-length distribution with a Zipf one. Both default to off; both should
+    be exercised before claiming a result generalises — see the module docstring.
     """
     rng = np.random.default_rng(seed)
     tree = random_tree(taxa, rng, bmin, bmax)
@@ -117,16 +143,15 @@ def simulate(taxa: int = 8, root_len: int = 200, seed: int = 0,
         rates = {i: float(rng.gamma(rate_alpha, 1.0 / rate_alpha)) for i, _ in root}
     leaves: Dict[str, list] = {}
 
+    def new_rate():
+        return float(rng.gamma(rate_alpha, 1.0 / rate_alpha))
+
     def rec(node, sites):
         if not node["children"]:
             leaves[node["name"]] = sites
             return
         for child, bl in node["children"]:
-            kids = _evolve(sites, bl, rng, ctr, indel_rate, rates, indel_zipf)
-            if rates is not None:
-                for i, _ in kids:                  # newly inserted sites need a rate
-                    rates.setdefault(i, float(rng.gamma(rate_alpha, 1.0 / rate_alpha)))
-            rec(child, kids)
+            rec(child, _evolve(sites, bl, rng, ctr, indel_rate, new_rate, rates, indel_zipf))
 
     rec(tree, root)
     names = sorted(leaves, key=lambda n: int(n[1:]))

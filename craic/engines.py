@@ -10,6 +10,7 @@ aligner via translate -> align amino acids -> back-translate.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -389,6 +390,27 @@ class MuscleEngine(ExternalAligner):
                        "replicate from MUSCLE's ensemble."),
         ]
 
+    def major_version(self) -> int:
+        """MUSCLE's major version (3 or 5), read once from ``muscle -version``.
+
+        The two take different command lines: MUSCLE 5 rejects v3's ``-in``
+        ("Unknown option in") and v3 rejects v5's ``-align``. CRAIC used to try
+        the v5 command and fall back to the v3 one on *any* failure, so when
+        MUSCLE 5 failed on the data, the user saw "Unknown option in" instead
+        of the real reason. Choosing the command from the version means a
+        failure is reported in MUSCLE's own words. Unreadable output is taken
+        to be MUSCLE 5, the current release.
+        """
+        if getattr(self, "_major", None) is None:
+            try:
+                proc = self._run([self.binary, "-version"], timeout=20)
+                text = f"{proc.stdout or ''} {proc.stderr or ''}"
+            except (OSError, subprocess.SubprocessError):
+                text = ""
+            m = re.search(r"(?i)muscle\s+v?(\d+)", text)
+            self._major = int(m.group(1)) if m else 5
+        return self._major
+
     def align(self, records, alphabet, **opts):
         from .io import read_records, write_fasta
 
@@ -397,28 +419,22 @@ class MuscleEngine(ExternalAligner):
             outfile = os.path.join(d, "out.fasta")
             safe = [(f"s{i}", s.replace("-", "")) for i, (_, s) in enumerate(records)]
             write_fasta(infile, [x[0] for x in safe], [x[1] for x in safe], wrap=0)
-            algorithm = "-super5" if opts.get("algorithm") == "super5" else "-align"
-            v5 = ["muscle", algorithm, infile, "-output", outfile]
-            if opts.get("perm", "none") != "none":
-                v5 += ["-perm", str(opts["perm"])]
-            if int(opts.get("perturb", 0) or 0):
-                v5 += ["-perturb", str(int(opts["perturb"]))]
-            # try v5 syntax, then v3. A v5 attempt that fails to even start
-            # (wrong binary, timeout) must not abort the v3 attempt, so the
-            # failure is recorded and the loop continues. v3 has none of the
-            # v5 options, so they are dropped there.
-            last_error = "no attempt ran"
-            for argv in (v5, ["muscle", "-in", infile, "-out", outfile]):
-                try:
-                    proc = self._run(argv, self.timeout)
-                except (OSError, subprocess.SubprocessError) as exc:
-                    last_error = str(exc)
-                    continue
-                if proc.returncode == 0 and os.path.exists(outfile):
-                    break
-                last_error = proc.stderr[:400]
-            else:
-                raise RuntimeError(f"MUSCLE failed: {last_error}")
+            if self.major_version() >= 5:
+                algorithm = "-super5" if opts.get("algorithm") == "super5" else "-align"
+                argv = ["muscle", algorithm, infile, "-output", outfile]
+                if opts.get("perm", "none") != "none":
+                    argv += ["-perm", str(opts["perm"])]
+                if int(opts.get("perturb", 0) or 0):
+                    argv += ["-perturb", str(int(opts["perturb"]))]
+            else:                                     # v3 has none of the v5 options
+                argv = ["muscle", "-in", infile, "-out", outfile]
+            try:
+                proc = self._run(argv, self.timeout)
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise RuntimeError(f"MUSCLE could not be run: {exc}") from exc
+            if proc.returncode != 0 or not os.path.exists(outfile):
+                said = (proc.stderr or proc.stdout or "").strip()
+                raise RuntimeError(f"MUSCLE failed: {said[-400:] or 'no output'}")
             parsed = read_records(outfile, "fasta")
             idmap = {f"s{i}": rec[0] for i, rec in enumerate(records)}
             parsed = [(idmap.get(pid, pid), seq.upper()) for pid, seq in parsed]

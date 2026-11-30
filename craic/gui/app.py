@@ -233,9 +233,6 @@ class CraicWindow(QMainWindow):
         rt.triggered.connect(self._mask_residues_below)
         rc = QAction("Clear residue masks", self); rc.triggered.connect(self._clear_residue_masks)
         edit_align = QMenu("Edit alignment", self)
-        for a in (undo, redo):
-            edit_align.addAction(a)
-        edit_align.addSeparator()
         for a in (nl, nr, ig, dc):
             edit_align.addAction(a)
         edit_align.addSeparator()
@@ -281,6 +278,9 @@ class CraicWindow(QMainWindow):
         self.annot_menu = QMenu("Annotations", self)
         self.annot_menu.aboutToShow.connect(self._rebuild_annot_menu)
         edit_menu = QMenu(self)
+        # Undo and Redo lead the menu, where people look for them; they used to
+        # sit inside "Edit alignment", and a reviewer could not find them.
+        edit_menu.addAction(undo); edit_menu.addAction(redo); edit_menu.addSeparator()
         edit_menu.addMenu(copy_menu); edit_menu.addAction(sa); edit_menu.addSeparator()
         edit_menu.addAction(srt); edit_menu.addAction(deg); edit_menu.addSeparator()
         edit_menu.addAction(hot); edit_menu.addMenu(edit_align)

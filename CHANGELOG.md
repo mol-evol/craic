@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.15 — fixes from the MBE review
+
+**Simulated indels can be one residue long.** The simulator drew indel lengths
+as `1 + geometric(0.5)`, but NumPy's geometric distribution already starts at 1,
+so no indel was shorter than two residues. Lengths are now geometric(0.5): half
+of all indels are a single residue, and the mean is 2.
+
+**Simulated indels happen in continuous time.** Along each branch, indels
+arrive as a Poisson process whose rate (`indel_rate` events per 50 residues per
+unit branch length) is recomputed after every event, so an insertion raises the
+rate straight away. A residue inserted part-way along a branch substitutes only
+for the time it has existed. Simulated datasets therefore differ from those of
+earlier versions with the same seed.
+
+**MUSCLE failures are reported in MUSCLE's own words.** CRAIC tried MUSCLE 5's
+command line and, on any failure, retried with MUSCLE 3's. MUSCLE 5 rejects the
+old syntax, so a reviewer saw "Unknown option in" instead of the real reason.
+CRAIC now reads `muscle -version` once and uses the matching command line.
+
+**Undo and Redo lead the Edit menu.** They were only inside Edit ▸ Edit
+alignment. 288 tests pass.
+
 ## 0.5.14 — "align as protein" keeps every nucleotide
 
 **Aligning as protein dropped an incomplete last codon.** A sequence whose

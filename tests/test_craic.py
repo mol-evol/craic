@@ -627,24 +627,49 @@ def test_clustalw_passes_gap_costs_only_when_set_and_protein_switches_only_for_p
     assert not any(a.startswith(("-MATRIX", "-GAPDIST", "-NOPGAP")) for a in argv)
 
 
-def test_muscle_passes_its_v5_options(monkeypatch):
+def _fake_muscle(monkeypatch, version_text, align_stderr="no"):
+    """MUSCLE stand-in: answers ``-version`` with ``version_text`` and fails
+    every alignment with ``align_stderr``. Returns the list of command lines."""
     seen = []
 
-    class Failed:
-        returncode, stderr = 1, "no"
+    class Reply:
+        def __init__(self, stdout="", stderr="", returncode=0):
+            self.stdout, self.stderr, self.returncode = stdout, stderr, returncode
 
     def fake_run(argv, timeout=None):
         seen.append(argv)
-        return Failed()
+        if argv[1:] == ["-version"]:
+            return Reply(stdout=version_text)
+        return Reply(stderr=align_stderr, returncode=1)
 
     monkeypatch.setattr(MuscleEngine, "_run", staticmethod(fake_run))
+    return seen
+
+
+def test_muscle_passes_its_v5_options(monkeypatch):
+    seen = _fake_muscle(monkeypatch, "muscle 5.1.linux64 [12f0e2]")
     with pytest.raises(RuntimeError):
         MuscleEngine().align([("a", "MKV"), ("b", "MKI")], Alphabet.PROTEIN,
                              algorithm="super5", perm="abc", perturb=3)
-    v5 = seen[0]
+    v5 = seen[1]
     assert v5[1] == "-super5" and v5[v5.index("-perm") + 1] == "abc"
     assert v5[v5.index("-perturb") + 1] == "3"
-    assert "-perm" not in seen[1]                         # v3 has none of them
+    assert len(seen) == 2                                 # no retry in the other syntax
+
+
+def test_muscle_3_gets_its_own_command_line(monkeypatch):
+    seen = _fake_muscle(monkeypatch, "MUSCLE v3.8.31 by Robert C. Edgar")
+    with pytest.raises(RuntimeError):
+        MuscleEngine().align([("a", "MKV"), ("b", "MKI")], Alphabet.PROTEIN, perm="abc")
+    assert seen[1][1] == "-in" and "-perm" not in seen[1]
+
+
+def test_a_muscle_5_failure_is_reported_in_its_own_words(monkeypatch):
+    """Reviewer 2 saw "Unknown option in": MUSCLE 5 had failed, CRAIC retried in
+    MUSCLE 3 syntax, and the retry's complaint was all that reached the user."""
+    _fake_muscle(monkeypatch, "muscle 5.1", align_stderr="Invalid sequence character")
+    with pytest.raises(RuntimeError, match="Invalid sequence character"):
+        MuscleEngine().align([("a", "MKV"), ("b", "MKI")], Alphabet.PROTEIN)
 
 
 def test_clustalo_and_probcons_options_reach_the_command():

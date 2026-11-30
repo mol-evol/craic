@@ -378,11 +378,15 @@ def test_a_cheap_track_survives_an_edit_and_the_numbers_move():
     assert win.track_combo.currentIndex() == _TRUTH_TRACK
 
     moved = False
-    for col in range(5, 25):
-        new = editing.move_residue(win.aln, 0, col=col, direction=1)
-        if new is None:
-            continue
+    # the first nudge anywhere that changes the score (which one depends on the
+    # simulated data, so search rather than assume a position)
+    from craic import evaluate
+    candidates = ((row, col) for row in range(win.aln.n_seqs) for col in range(win.aln.length))
+    for row, col in candidates:
+        new = editing.move_residue(win.aln, row, col=col, direction=1)
         before = win.truth.sp
+        if new is None or evaluate.compare_to_reference(new, truth).sp == before:
+            continue
         win._apply_edit(new, "nudge")
         moved = True
         # the track is still showing, and re-scored against the reference
