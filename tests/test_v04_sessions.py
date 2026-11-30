@@ -354,9 +354,30 @@ def test_an_expensive_track_is_not_resumed_automatically(tmp_path):
     win._set_alignment(_aln(), dirty=False)
     path = str(tmp_path / "s.craic.json")
     sess = win._current_session()
-    sess.view["track"] = 2                       # Reliability
+    sess.view["track"] = "consistency"           # Match probability
     sess.save(path)
 
+    other = _win()
+    other.open_session_path(path)
+    assert other.track_combo.currentIndex() == 0
+
+
+def test_a_track_is_saved_by_name_and_old_positions_are_not_restored(tmp_path):
+    """Before 0.5.16 the track was saved as its position in a list that has
+    since changed, so a number would now name a different track."""
+    win = _win()
+    win._set_alignment(_aln(), dirty=False)
+    win.track_combo.setCurrentText("Conservation")
+    path = str(tmp_path / "s.craic.json")
+    sess = win._current_session()
+    assert sess.view["track"] == "conservation"
+    sess.save(path)
+    other = _win()
+    other.open_session_path(path)
+    assert other.track_combo.currentText() == "Conservation"
+
+    sess.view["track"] = 1                       # an old session's position
+    sess.save(path)
     other = _win()
     other.open_session_path(path)
     assert other.track_combo.currentIndex() == 0
@@ -516,7 +537,7 @@ def test_tracks_are_described_once_and_the_cheap_set_follows():
     assert labels[0] == "(none)"
     # the expensive ones are exactly the background analyses
     expensive = [t.key for t in defs if not t.cheap and t.kind != "none"]
-    assert set(expensive) == {"reliability", "consistency", "perturbation", "agreement"}
+    assert set(expensive) == {"consistency", "perturbation", "agreement"}
     assert track_mod.index_of(defs, "truth") == len(defs) - 1
 
 

@@ -27,8 +27,16 @@ The **Colour** dropdown switches between:
 
 - **Residue** — colours follow the level you're viewing: nucleotides by base, codons by the
   amino acid they encode (so synonymous codons share a colour), and amino acids by residue.
-- **Confidence** — each residue shaded by its reliability (green = confident, red = uncertain),
-  so ambiguity shows up *in place*. Runs the reliability analysis automatically if needed.
+- **Match probability** — each residue shaded by the posterior probability that it is
+  homologous to the others in its column (green = well supported, red = guesswork), so
+  ambiguity shows up *in place*. Computed automatically if needed, and quickly.
+- **Stability** — each residue shaded by how often it keeps its column partners when the
+  sequences are re-aligned under other guide trees and gap settings. Re-aligns the sequences
+  sixteen times, so CRAIC asks first if that will take more than two minutes.
+- **Correct placement** — with a known answer loaded, each residue shaded by whether it sits
+  with its true partners.
+
+**View ▸ Colour whole columns** shades every residue by its column's score instead of its own.
 
 Amino-acid colours use the **Scheme** dropdown — *Clustal*, *Zappo*, *Taylor*, or
 *Hydrophobicity*. Toggle **consensus** for a consensus row beneath the alignment, **Sort by
@@ -45,7 +53,7 @@ similarity** to group similar sequences, **Remove gap columns** to drop all-gap 
 ## Tracks and masking
 
 The band above the alignment is the **track**. Choose what it shows with the **Track**
-dropdown (reliability, consistency, perturbation, aligner agreement, or conservation). The **Mask** slider
+dropdown (match probability, stability, aligner agreement, conservation, or a trimmer's score). The **Mask** slider
 previews — live — which columns would be dropped at a given confidence threshold; **Export
 masked…** writes the trimmed alignment to FASTA.
 

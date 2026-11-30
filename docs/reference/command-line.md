@@ -86,24 +86,25 @@ craic codes
 
 ## `craic score`
 
-Per-column reliability as a tab-separated table: `column`, `consistency`,
-`perturbation`, `combined`, `gap_score`, `similarity`.
+Per-column reliability as a tab-separated table: `column`, `match_probability`,
+`stability`, `gap_score`, `similarity`. (Before 0.5.16 the first two were headed
+`consistency` and `perturbation`, and a `combined` column averaged them.)
 
 ```bash
 craic score aln.fasta -o scores.tsv
-craic score aln.fasta --fast -o scores.tsv                    # consistency only
+craic score aln.fasta --fast -o scores.tsv                    # match probability only
 craic score aln.fasta --reference truth.fasta -o scores.tsv   # add truth
 ```
 
 With `--reference`, a `correct_fraction` column is added and SP, TC, precision
-and the reliability AUC are printed to stderr. The reference must be an alignment
+and the AUC of each score are printed to stderr. The reference must be an alignment
 of the same sequences; one that is not is refused with an explanation rather than
 scored as a very bad alignment.
 
 | Option | Meaning |
 |---|---|
-| `--fast` | skip the perturbation ensemble; consistency only, much quicker |
-| `--replicates` | perturbation replicates (default 16) |
+| `--fast` | skip the stability ensemble; match probability only, much quicker |
+| `--replicates` | re-alignments in the stability ensemble (default 16) |
 | `--reference` | a trusted alignment of the same sequences |
 
 ## `craic mask`
@@ -113,17 +114,17 @@ individual residues below it and keep every column.
 
 ```bash
 craic mask aln.fasta -o masked.fasta --threshold 0.5
-craic mask aln.fasta -o masked.fasta --which consistency --unscored keep
+craic mask aln.fasta -o masked.fasta --which stability --unscored keep
 craic mask aln.fasta -o masked.fasta --residues     # residues become N / X
 ```
 
 | Option | Meaning |
 |---|---|
 | `--threshold` | keep columns scoring at least this (default 0.5) |
-| `--which` | `combined` (default), `consistency` or `perturbation` |
+| `--which` | `match` (the match probability; default) or `stability`. `consistency` and `perturbation` are accepted as their older names. The stability ensemble runs only when `stability` is chosen |
 | `--unscored` | `drop` (default) or `keep` — what to do with columns that had no residue-pair evidence at all |
-| `--fast`, `--replicates` | as for `score` |
-| `--residues` | mask residues whose own reliability is below the threshold, writing each as missing data (`N` for nucleotides, `X` for amino acids), instead of dropping columns. A residue with nothing to be homologous to in its column is left alone |
+| `--replicates` | as for `score` (`--fast` is accepted but has nothing to skip, and is refused with `--which stability`) |
+| `--residues` | mask residues whose own score (`--which`) is below the threshold, writing each as missing data (`N` for nucleotides, `X` for amino acids), instead of dropping columns. A residue with nothing to be homologous to in its column is left alone |
 
 `--unscored drop` is the default and the conservative choice: a column that could
 not be assessed is not evidence. It is the same definition the GUI's mask slider

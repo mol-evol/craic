@@ -91,16 +91,21 @@ def test_cli_round_trip_simulate_align_score_mask(tmp_path):
     p = _craic("score", "aln.fasta", "--fast", "-o", "scores.tsv",
                "--reference", "truth.fasta", cwd=tmp_path)
     assert p.returncode == 0, p.stderr
-    assert "SP=" in p.stderr and "reliability_AUC=" in p.stderr
+    assert "SP=" in p.stderr and "match_AUC=" in p.stderr
     head, *rows = (tmp_path / "scores.tsv").read_text().splitlines()
-    assert head.split("\t")[0] == "column"
+    assert head.split("\t")[:3] == ["column", "match_probability", "stability"]
+    assert "combined" not in head
     assert "correct_fraction" in head          # the reference adds truth to the table
     assert len(rows) > 0
 
     p = _craic("mask", "aln.fasta", "--fast", "--threshold", "0.5",
                "-o", "masked.fasta", cwd=tmp_path)
     assert p.returncode == 0, p.stderr
-    assert "kept" in p.stderr
+    assert "kept" in p.stderr and "match >= 0.5" in p.stderr      # match is the default
+
+    p = _craic("mask", "aln.fasta", "--fast", "--which", "stability",
+               "-o", "masked.fasta", cwd=tmp_path)
+    assert p.returncode != 0 and "--fast" in p.stderr
 
 
 def test_cli_writes_to_stdout_when_no_output_file(tmp_path):
@@ -416,7 +421,7 @@ def test_an_expensive_track_still_resets_on_an_edit():
     assert win.track_combo.currentIndex() == 1             # kept
 
     win.track_combo.blockSignals(True)
-    win.track_combo.setCurrentIndex(2)                     # Reliability, expensive
+    win.track_combo.setCurrentIndex(2)                     # Match probability, expensive
     win.track_combo.blockSignals(False)
     win._set_alignment(truth)
     assert win.track_combo.currentIndex() == 0             # reset
@@ -970,14 +975,15 @@ def test_a_cancel_stops_the_analysis_rather_than_failing_replicates():
         R.analyse(aln, n_replicates=3, cancelled=cancelled)
 
 
-def test_combine_without_perturbation_is_the_consistency_score():
+def test_combine_without_perturbation_leaves_stability_unscored():
     from craic.ambiguity import reliability as R
 
     _, aln = _sim_alignment()
     cons = R.consistency(aln)
     rep = R.combine(aln, cons)
     assert rep.n_replicates_ok == 0
-    assert np.array_equal(rep.col_combined, cons[0], equal_nan=True)
+    assert np.array_equal(rep.col_consistency, cons[0], equal_nan=True)
+    assert np.isnan(rep.col_perturbation).all()
 
 
 def test_aligner_agreement_reports_each_engine_and_can_be_cancelled():

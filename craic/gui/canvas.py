@@ -50,7 +50,7 @@ class AlignmentCanvas(QAbstractScrollArea):
         self._sel_cols: Optional[Tuple[int, int]] = None
         self._anchor: Optional[int] = None
 
-        self.color_mode = "residue"          # or "confidence", or "truth"
+        self.color_mode = "residue"          # or "match", "stability" or "truth"
         self.scheme = "clustal"
         self._cell_scores: Optional[np.ndarray] = None
         self._probe: Optional[np.ndarray] = None
@@ -239,9 +239,13 @@ class AlignmentCanvas(QAbstractScrollArea):
         self._cell_scores = cell_scores
         self.viewport().update()
 
-    def set_probe(self, nt_probs: Optional[np.ndarray], seq: int = -1, nt_col: int = -1) -> None:
-        self._probe = nt_probs
-        self._probe_cell = (seq, nt_col) if nt_probs is not None else None
+    def set_probe(self, cell_probs: Optional[np.ndarray], seq: int = -1,
+                  nt_col: int = -1) -> None:
+        """Show one residue's homology cloud: ``cell_probs`` (n_seqs x n_columns)
+        is the posterior that each residue is homologous to the probed one, the
+        residue at ``nt_col`` of sequence ``seq``."""
+        self._probe = cell_probs
+        self._probe_cell = (seq, nt_col) if cell_probs is not None else None
         self.viewport().update()
 
     def set_consensus(self, show: bool) -> None:
@@ -448,8 +452,8 @@ class AlignmentCanvas(QAbstractScrollArea):
     def _agg_cell(self, r: int, c: int) -> float:
         return self._agg_vec(self._cell_scores[r], c) if self._cell_scores is not None else float("nan")
 
-    def _agg_probe(self, c: int) -> float:
-        return self._agg_vec(self._probe, c) if self._probe is not None else float("nan")
+    def _agg_probe(self, r: int, c: int) -> float:
+        return self._agg_vec(self._probe[r], c) if self._probe is not None else float("nan")
 
     def _col_kept(self, c: int) -> bool:
         if self._nt_keep is None or self._dm is None:
@@ -498,15 +502,13 @@ class AlignmentCanvas(QAbstractScrollArea):
         for c in range(first_col, last_col):
             x = ox + c * col_w - hoff
             kept = self._col_kept(c)
-            pv = self._agg_probe(c) if probe_on else float("nan")
-            tint = pv == pv and pv > 0.03
             for r in range(first_row, last_row):
                 y = oy + r * self.cell_h - voff
                 cell = self._dm.cells[r][c]
                 is_gap = cell.strip("-") == ""
                 if is_gap:
                     col = colors.GAP
-                elif self.color_mode in ("confidence", "truth") and self._cell_scores is not None:
+                elif self.color_mode != "residue" and self._cell_scores is not None:
                     col = colors.score_color(self._agg_cell(r, c))
                 else:
                     col = colors.residue_color(cell, self.level, self.aln.alphabet, table, scheme)
@@ -519,9 +521,10 @@ class AlignmentCanvas(QAbstractScrollArea):
                 if masked:
                     p.fillRect(x, y, col_w - 1, self.cell_h - 1,
                                QBrush(colors.MUTED, Qt.BDiagPattern))
-                if tint and not is_gap:
-                    # Gamma-boost so faint alternative columns are visible, not
-                    # just the residue's own (always-strongest) column.
+                pv = self._agg_probe(r, c) if probe_on and not is_gap else float("nan")
+                if pv == pv and pv > 0.03:
+                    # Gamma-boost so faint alternative partners are visible, not
+                    # just the residue's own (usually strongest) column.
                     a = int(55 + 195 * (min(1.0, pv) ** 0.5))
                     p.fillRect(x, y, col_w - 1, self.cell_h - 1, QColor(216, 94, 240, a))
                 if draw_letters and not is_gap:
@@ -533,7 +536,7 @@ class AlignmentCanvas(QAbstractScrollArea):
             if not kept:
                 # Mask: clearly dim excluded columns, but only over the sequences.
                 p.fillRect(x, oy, col_w - 1, grid_bottom - oy, QColor(8, 10, 14, 150))
-        # outline the probed residue (its candidate columns are the tinted ones)
+        # outline the probed residue (its candidate partners are the tinted ones)
         if probe_on and self._probe_cell and self._probe_cell[0] >= 0:
             pseq, pntcol = self._probe_cell
             pc = (pntcol - self._dm.nt_start[0]) // max(1, span)

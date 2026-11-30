@@ -11,8 +11,10 @@ Two ground-truth sources, the same metrics for each:
 
 For every (condition, aligner) it reports:
   * alignment accuracy  : SP (sum-of-pairs) and TC (total-column) vs truth;
-  * reliability quality : ROC AUC of CRAIC's per-column reliability predicting
-                          which columns are actually mis-aligned;
+  * reliability quality : ROC AUC of each of CRAIC's per-column scores — the
+                          match probability, and with --perturbation the
+                          stability — predicting which columns are actually
+                          mis-aligned;
   * masking gain        : mean column accuracy of the kept columns, against a
                           random mask removing the same number of columns and
                           against a gap-score mask of the same size. The bare
@@ -21,6 +23,11 @@ For every (condition, aligner) it reports:
                           column difficulty and so proves nothing;
   * tree error          : Robinson-Foulds of the NJ tree to the true topology,
                           full alignment vs reliability-masked (sim mode only).
+
+Masking uses the match probability. With --calibration it also checks whether
+the match probability is calibrated: residue pairs binned by their posterior,
+against the fraction truly homologous, pooled per aligner and written beside
+--out as <out>_calibration.csv.
 
 Aligners are auto-detected: the CRAIC built-in always runs; MAFFT / MUSCLE /
 Clustal Omega / PRANK are included automatically if on the PATH.
@@ -58,6 +65,36 @@ from craic import __version__ as craic_version                     # noqa: E402
 # from the results, leaving the means averaged over unequal, unreported subsets.
 _SKIPPED: List[tuple] = []
 _FAILURES: List[tuple] = []
+#: ``--calibration``: pooled pair_calibration counts, per aligner label.
+_CALIBRATION: Dict[str, np.ndarray] = {}
+
+
+def _calibrate(label: str, aln: Alignment, true_rows: List[str]) -> None:
+    counts = M.pair_calibration(aln, true_rows)
+    _CALIBRATION[label] = _CALIBRATION.get(label, 0) + counts
+
+
+def _write_calibration(out: str) -> None:
+    """The pooled reliability diagram per aligner, printed and written as CSV."""
+    if not _CALIBRATION:
+        return
+    path = os.path.splitext(out)[0] + "_calibration.csv"
+    fields = ["aligner", "bin_lo", "bin_hi", "n_pairs", "mean_posterior",
+              "fraction_homologous"]
+    print("\n=== calibration of the match probability (alignments made in this run) ===")
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        for label, counts in _CALIBRATION.items():
+            print(f"  {label}: {int(counts[:, 0].sum())} residue pairs, expected "
+                  f"calibration error {M.expected_calibration_error(counts):.3f}")
+            for row in M.calibration_table(counts):
+                print(f"    posterior {row['bin_lo']:.1f}-{row['bin_hi']:.1f}: "
+                      f"mean {row['mean_posterior']:.3f}, "
+                      f"homologous {row['fraction_homologous']:.3f} (n={row['n_pairs']})")
+                w.writerow({"aligner": label, **{k: _r(v) if isinstance(v, float) else v
+                                                for k, v in row.items()}})
+    print(f"  wrote {path}")
 
 
 def detect_alphabet(rows: List[str]) -> Alphabet:
@@ -190,18 +227,24 @@ def evaluate(true_rows, names, true_tree, aln: Alignment, threshold: float,
     sp, _ = M.sp_score(true_rows, inf_rows, core)
     tc = M.tc_score(true_rows, inf_rows, core)
     rep = rel_mod.analyse(aln, do_perturbation=do_perturbation)
-    rel = rep.col_combined if do_perturbation else rep.col_consistency
+    rel = rep.col_consistency                    # masking thresholds the match probability
     frac = M.col_correct_fraction(inf_rows, true_rows)
+
+    def score_auc(score):
+        ok = ~np.isnan(score) & ~np.isnan(frac)
+        return M.auc(score[ok], frac[ok] >= 0.999) if ok.sum() > 3 else float("nan")
+
     ok = ~np.isnan(rel) & ~np.isnan(frac)
     positive = frac[ok] >= 0.999
-    a = M.auc(rel[ok], positive) if ok.sum() > 3 else float("nan")
+    a = score_auc(rel)
+    stab = score_auc(rep.col_perturbation) if do_perturbation else float("nan")
     # The random-mask null and a gap-score control at matched column count: the
     # bare acc_all vs acc_retained contrast is not evidence on its own.
     mg = M.masking_gain(rel, frac, threshold,
                         controls={"gap": trimming.gap_score(aln)})
     row = {"sp": round(sp, 4), "tc": round(tc, 4),
            "score_scope": "core" if core is not None else "all-columns",
-           "rel_auc": round(a, 4) if a == a else "",
+           "match_auc": _r(a), "stab_auc": _r(stab),
            "pos_rate": round(float(positive.mean()), 4) if positive.size else "",
            "acc_all": round(mg["acc_all"], 4), "acc_retained": round(mg["acc_retained"], 4),
            "acc_retained_random": _r(mg["acc_retained_random"]),
@@ -214,7 +257,7 @@ def evaluate(true_rows, names, true_tree, aln: Alignment, threshold: float,
         keep = rep.keep_mask(threshold)
         masked = rel_mod.apply_mask(aln, keep)
         row["rf_masked"] = _rf(tb, names, list(masked.rows)) if masked.length >= aln.n_seqs else ""
-        row.update(_residue_masking(aln, names, tb, rep, keep, threshold, do_perturbation))
+        row.update(_residue_masking(aln, names, tb, rep, keep, threshold))
     else:
         row["rf_full"] = row["rf_masked"] = ""
     return row
@@ -228,8 +271,8 @@ def _rf(tb, names, rows, missing="-"):
     return "" if bips is None else round(M.rf_distance(tb, bips), 4)
 
 
-def _residue_masking(aln, names, tb, rep, keep, threshold, do_perturbation) -> dict:
-    """Tree error when the same reliability score masks residues instead of columns.
+def _residue_masking(aln, names, tb, rep, keep, threshold) -> dict:
+    """Tree error when the match probability masks residues instead of columns.
 
     Three residue masks, all keeping every column, each written as missing data
     (N) that the distance skips like a gap:
@@ -241,7 +284,7 @@ def _residue_masking(aln, names, tb, rep, keep, threshold, do_perturbation) -> d
     * ``rf_resid_random``: that many residues at random (mean of 20 draws) — the
       null for the matched mask.
     """
-    cells = rep.cell_combined if do_perturbation else rep.cell_consistency
+    cells = rep.cell_consistency
     n_res = sum(ch != "-" for r in aln.rows for ch in r)
     n_col = sum(ch != "-" for c in range(aln.length) if not keep[c]
                 for ch in aln.column(c))
@@ -289,11 +332,13 @@ def run_sim(args, writer, summary, done):
                         secs = round(time.perf_counter() - t0, 2)
                         row = evaluate(d["true_rows"], d["names"], d["tree"], aln,
                                        args.threshold, args.perturbation)
+                        if args.calibration:
+                            _calibrate(eng.label, aln, d["true_rows"])
                         row.update(mode="sim", condition=cond, item=item, aligner=eng.label,
                                    n_seqs=aln.n_seqs, secs=secs)
                         writer.writerow(row); summary.append(row)
                         print(f"  [{cond}/{item}] {eng.label}: "
-                              f"SP={row['sp']} TC={row['tc']} relAUC={row['rel_auc']} "
+                              f"SP={row['sp']} TC={row['tc']} matchAUC={row['match_auc']} "
                               f"RF {row['rf_full']}->{row['rf_masked']} ({row['secs']}s)", flush=True)
 
 
@@ -342,11 +387,13 @@ def run_reference(args, writer, summary, done):
                 continue
             secs = round(time.perf_counter() - t0, 2)
             row = evaluate(true_rows, names, None, aln, args.threshold, args.perturbation, core)
+            if args.calibration:
+                _calibrate(eng.label, aln, true_rows)
             row.update(mode="reference", condition=cond, item="ref",
                        aligner=eng.label, n_seqs=aln.n_seqs, secs=secs)
             writer.writerow(row); summary.append(row)
             print(f"  [{cond}] {eng.label}: SP={row['sp']} TC={row['tc']} "
-                  f"relAUC={row['rel_auc']}", flush=True)
+                  f"matchAUC={row['match_auc']}", flush=True)
             if args.write_alignments:
                 key = re.sub(r"[^A-Za-z0-9]+", "_", eng.key)
                 outp = os.path.join(args.write_alignments, base + "__" + key + ".fasta")
@@ -416,7 +463,8 @@ def print_summary(summary):
         def m(k):
             vals = [r[k] for r in rows if isinstance(r.get(k), (int, float))]
             return f"{np.mean(vals):.3f}" if vals else "-"
-        print(f"  {aligner:32s} SP={m('sp')} TC={m('tc')} relAUC={m('rel_auc')} "
+        print(f"  {aligner:32s} SP={m('sp')} TC={m('tc')} matchAUC={m('match_auc')} "
+              f"stabAUC={m('stab_auc')} "
               f"kept={m('acc_retained')} vs random={m('acc_retained_random')} "
               f"vs gap={m('acc_retained_gap')} z={m('mask_z')} "
               f"RF_full={m('rf_full')} RF_masked={m('rf_masked')} "
@@ -429,8 +477,9 @@ def print_summary(summary):
               " core-block BAliBASE tables; use the bali_score manifest for those)")
     print("""
 Reading this:
-  relAUC > 0.5            the reliability score carries information about which
-                          columns are mis-aligned. This is the headline number.
+  matchAUC, stabAUC       > 0.5: the score (match probability, stability)
+                          carries information about which columns are
+                          mis-aligned. These are the headline numbers.
   kept vs random          masking is only doing work if the columns it keeps are
                           more accurate than the same NUMBER of columns chosen at
                           random. 'kept > acc_all' on its own is not evidence:
@@ -454,8 +503,10 @@ def _engine_by_key(key: str):
 def run_masking(args):
     """Compare masking methods on each reference/simulated family: which best
     removes the truly mis-aligned columns."""
-    order = ["CRAIC reliability", "gap (MSA_trimmer)", "similarity (trimAl)",
-             "trimAl gappyout", "trimAl strict", "Gblocks"]
+    order = (["CRAIC match probability"]
+             + (["CRAIC stability"] if args.perturbation else [])
+             + ["gap (MSA_trimmer)", "similarity (trimAl)",
+                "trimAl gappyout", "trimAl strict", "Gblocks"])
     # Which engine produces the alignments being masked. Scoring CRAIC's
     # reliability only on CRAIC's own alignments gives it home-field advantage:
     # the score derives from the same posterior model that built the alignment,
@@ -506,7 +557,7 @@ def run_masking(args):
                 aln = engine.align(seqs, alph)
             except Exception as exc:
                 print(f"  ! {fam} align failed: {exc}", flush=True); continue
-            res = M.compare_masking(aln, true_rows)
+            res = M.compare_masking(aln, true_rows, do_perturbation=args.perturbation)
             for m in order:
                 v = res[m]
                 w.writerow({"family": fam, "engine": engine.label, "method": m,
@@ -518,7 +569,7 @@ def run_masking(args):
             print(f"  [{fam}] best column-AUC: {best} ({res[best]['auc']:.3f})", flush=True)
 
     print("\n=== masking methods (means; AUC = how well it ranks correct columns) ===")
-    print(f"{'method':22s} {'AUC':>6} {'kept':>6} {'acc_kept':>9} {'vs random':>10} "
+    print(f"{'method':24s} {'AUC':>6} {'kept':>6} {'acc_kept':>9} {'vs random':>10} "
           f"{'precision':>10} {'recall':>7}")
     for m in order:
         vs = agg[m]
@@ -526,7 +577,7 @@ def run_masking(args):
             x = [v[f] for v in vs if v[f] == v[f]]
             return float(np.mean(x)) if x else float("nan")
         au = mn("auc")
-        print(f"{m:22s} {'   -  ' if au != au else f'{au:6.3f}'} {mn('kept'):6.2f} "
+        print(f"{m:24s} {'   -  ' if au != au else f'{au:6.3f}'} {mn('kept'):6.2f} "
               f"{mn('acc_kept'):9.3f} {mn('acc_kept_random'):10.3f} "
               f"{mn('precision'):10.3f} {mn('recall'):7.3f}")
     print("\nHigher AUC = better at telling correct columns from wrong ones. Every method,"
@@ -554,7 +605,11 @@ def main():
                          "heavy tail real indel distributions have.")
     ap.add_argument("--threshold", type=float, default=0.5, help="reliability masking threshold")
     ap.add_argument("--perturbation", action="store_true",
-                    help="use combined consistency+perturbation reliability (slower)")
+                    help="also score stability, the perturbation ensemble (slower)")
+    ap.add_argument("--calibration", action="store_true",
+                    help="check the match probability's calibration: posterior against "
+                         "the fraction of residue pairs truly homologous, per aligner, "
+                         "written to <out>_calibration.csv")
     ap.add_argument("--protein", dest="protein", action="store_true", default=None,
                     help="force protein; default is to detect the alphabet from the data")
     ap.add_argument("--dna", dest="protein", action="store_false",
@@ -573,7 +628,7 @@ def main():
                          "it implements rather than just this implementation of it.")
     ap.add_argument("--fresh", action="store_true", help="overwrite --out instead of resuming")
     ap.add_argument("--masking", action="store_true",
-                    help="compare column-masking methods (CRAIC reliability vs trimAl/Gblocks/gap) "
+                    help="compare column-masking methods (CRAIC's scores vs trimAl/Gblocks/gap) "
                          "instead of aligners")
     ap.add_argument("--mask-engine", default="builtin",
                     help="engine that builds the alignments to be masked in --masking mode "
@@ -607,7 +662,7 @@ def main():
         return
 
     fields = ["mode", "condition", "item", "aligner", "n_seqs", "n_cols",
-              "sp", "tc", "score_scope", "rel_auc", "pos_rate",
+              "sp", "tc", "score_scope", "match_auc", "stab_auc", "pos_rate",
               "acc_all", "acc_retained", "acc_retained_random", "acc_retained_gap",
               "mask_z", "n_masked", "rf_full", "rf_masked", "n_res", "n_res_colmask",
               "n_res_resid", "rf_resid", "rf_resid_matched", "rf_resid_random", "secs"]
@@ -644,6 +699,7 @@ def main():
             print("\n--- reference benchmark ---")
             run_reference(args, writer, summary, done)
     print_summary(summary)
+    _write_calibration(args.out)
     _report_exclusions()
     print(f"\nwrote {len(summary)} new rows to {args.out}")
 

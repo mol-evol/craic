@@ -223,7 +223,7 @@ def cmd_codes(args) -> int:
 
 
 def cmd_score(args) -> int:
-    """Per-column reliability, as a table."""
+    """Per-column match probability and stability, as a table."""
     import numpy as np
 
     from .ambiguity import reliability as rel_mod
@@ -244,14 +244,13 @@ def cmd_score(args) -> int:
         except IdMismatch as exc:
             raise SystemExit(f"craic: {exc}")
 
-    header = ["column", "consistency", "perturbation", "combined",
-              "gap_score", "similarity"]
+    header = ["column", "match_probability", "stability", "gap_score", "similarity"]
     if reference is not None:
         header.append("correct_fraction")
     rows = []
     for c in range(aln.length):
         row = [c + 1, _fmt(rep.col_consistency[c]), _fmt(rep.col_perturbation[c]),
-               _fmt(rep.col_combined[c]), _fmt(gap[c]), _fmt(sim[c])]
+               _fmt(gap[c]), _fmt(sim[c])]
         if reference is not None:
             row.append(_fmt(reference.col_correct[c]))
         rows.append(row)
@@ -261,12 +260,13 @@ def cmd_score(args) -> int:
         print(f"craic: {rep.n_replicates_failed} perturbation replicates failed",
               file=sys.stderr)
     if reference is not None:
-        a = reference.reliability_auc(rep.col_combined)
+        match_auc = reference.reliability_auc(rep.col_consistency)
+        stab_auc = reference.reliability_auc(rep.col_perturbation)
         print(f"SP={reference.sp:.4f} TC={reference.tc:.4f} "
-              f"precision={reference.precision:.4f} reliability_AUC={_fmt(a)}",
-              file=sys.stderr)
+              f"precision={reference.precision:.4f} match_AUC={_fmt(match_auc)} "
+              f"stability_AUC={_fmt(stab_auc)}", file=sys.stderr)
     else:
-        scored = int(np.sum(~np.isnan(rep.col_combined)))
+        scored = int(np.sum(~np.isnan(rep.col_consistency)))
         print(f"{scored}/{aln.length} columns scored", file=sys.stderr)
     return 0
 
@@ -275,8 +275,12 @@ def cmd_mask(args) -> int:
     from .ambiguity import reliability as rel_mod
 
     aln = _load(args.input, args.alphabet)
-    rep = rel_mod.analyse(aln, do_perturbation=not args.fast,
-                          n_replicates=args.replicates)
+    stability = rel_mod.score_key(args.which) == "perturbation"
+    if stability and args.fast:
+        raise SystemExit("craic: --fast skips the stability score, so it cannot be "
+                         "used with --which stability")
+    # The ensemble is run only when its score is the one being thresholded.
+    rep = rel_mod.analyse(aln, do_perturbation=stability, n_replicates=args.replicates)
     if args.residues:
         mask = rel_mod.residues_below(aln, rep.cell_scores(args.which), args.threshold)
         _write(rel_mod.apply_residue_mask(aln, mask), args.out, args.format)
@@ -396,9 +400,9 @@ def _add_common(p, alphabet: bool = True) -> None:
 def _add_analysis(p) -> None:
     """Options that control how the reliability analysis is run."""
     p.add_argument("--fast", action="store_true",
-                   help="consistency only; skip the perturbation ensemble")
+                   help="match probability only; skip the stability ensemble")
     p.add_argument("--replicates", type=int, default=16,
-                   help="perturbation replicates (default: 16)")
+                   help="re-alignments in the stability ensemble (default: 16)")
 
 
 def _add_masking(p) -> None:
@@ -406,8 +410,11 @@ def _add_masking(p) -> None:
     _add_analysis(p)
     p.add_argument("--threshold", type=float, default=0.5,
                    help="keep columns scoring at least this (default: 0.5)")
-    p.add_argument("--which", choices=["combined", "consistency", "perturbation"],
-                   default="combined", help="which reliability signal to threshold")
+    p.add_argument("--which", choices=["match", "stability", "consistency", "perturbation"],
+                   default="match",
+                   help="which score to threshold: match (match probability, the "
+                        "default) or stability; consistency and perturbation are "
+                        "their older names")
     p.add_argument("--unscored", choices=["drop", "keep"], default="drop",
                    help="what to do with columns that could not be scored at all "
                         "(default: drop — a column that could not be assessed is "
@@ -457,13 +464,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("codes", help="list the NCBI genetic-code tables")
     p.set_defaults(func=cmd_codes)
 
-    p = sub.add_parser("score", help="per-column reliability as a table")
+    p = sub.add_parser("score", help="per-column match probability and stability as a table")
     p.add_argument("input", help="an alignment")
     _add_common(p)
     _add_analysis(p)
     p.add_argument("--reference",
                    help="a trusted alignment of the same sequences; adds per-column "
-                        "correctness and reports SP, TC and the reliability AUC")
+                        "correctness and reports SP, TC and the AUC of each score")
     p.set_defaults(func=cmd_score)
 
     p = sub.add_parser("mask", help="drop columns (or mask residues) below a reliability threshold")

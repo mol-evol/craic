@@ -52,9 +52,14 @@ python benchmarks/run_benchmark.py --sim \
   (harder). `~0.15` is high identity, `~0.40` approaches saturation.
 - `--indel` is the indel load; larger = more gaps to place.
 - `--reps` replicates per condition (use >=20 for stable means).
-- `--perturbation` uses the combined consistency+perturbation reliability score
-  instead of consistency alone (slower; the guide-tree bootstrap re-aligns many
-  times per column set).
+- `--perturbation` also scores stability (`stab_auc`) alongside the match
+  probability (slower; the ensemble re-aligns the sequences sixteen times).
+  Masking always uses the match probability.
+- `--calibration` checks whether the match probability is calibrated: every
+  residue pair an alignment puts in one column is binned by its posterior, and
+  each bin's mean posterior is compared with the fraction of its pairs that are
+  truly homologous. Pooled per aligner over the alignments made in the run,
+  printed, and written to `<out>_calibration.csv`.
 - `--tree ml` measures tree error with maximum-likelihood trees (IQ-TREE 2 on
   your `PATH`, JC+G4 — the simulating model) instead of neighbour-joining. Much
   slower; the paper runs it at `--divergence 0.25 0.5`.
@@ -147,7 +152,7 @@ kept-vs-correct decision. On a BAliBASE family this looks like:
 
 | method | AUC | kept | acc_kept | precision |
 |---|---|---|---|---|
-| CRAIC reliability | **0.93** | 0.88 | 0.94 | 0.90 |
+| CRAIC match probability | **0.93** | 0.88 | 0.94 | 0.90 |
 | gap (MSA_trimmer) | 0.67 | 0.96 | 0.90 | 0.85 |
 | similarity (trimAl) | 0.75 | 0.41 | 0.96 | 0.95 |
 | trimAl gappyout | – | 0.91 | 0.92 | 0.87 |
@@ -184,7 +189,8 @@ A CSV with one row per run and a printed summary of means per aligner. Columns:
 |---|---|
 | `sp`, `tc` | sum-of-pairs / total-column accuracy vs the true (or reference) alignment |
 | `score_scope` | `core` if the reference marked core blocks (by case) and SP/TC were restricted to them, else `all-columns` |
-| `rel_auc` | ROC AUC of per-column reliability predicting which columns are actually correct (0.5 = chance) |
+| `match_auc` | ROC AUC of the per-column match probability predicting which columns are actually correct (0.5 = chance). Called `rel_auc` before 0.5.16 |
+| `stab_auc` | the same for stability (with `--perturbation`) |
 | `pos_rate` | fraction of scorable columns that are actually correct — the AUC's positive rate |
 | `acc_all`, `acc_retained` | mean per-column accuracy over all columns vs. those kept at the reliability threshold |
 | `acc_retained_random` | the same, for a mask removing the same *number* of columns at random (mean of 200 draws) |
@@ -197,7 +203,7 @@ A CSV with one row per run and a printed summary of means per aligner. Columns:
 | `rf_resid_random` | the same, masking that many residues at random (mean of 20 draws for NJ, 5 for ML) |
 | `n_res`, `n_res_colmask`, `n_res_resid` | residues in the alignment, removed by the column mask, and masked by the threshold residue mask |
 
-**Reliability works** if `rel_auc > 0.5`.
+**A score works** if its AUC (`match_auc`, `stab_auc`) is above 0.5.
 
 **Masking helps** if `acc_retained > acc_retained_random` (equivalently `mask_z`
 is comfortably positive) and, for the claim to be worth the compute, if

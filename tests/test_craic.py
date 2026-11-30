@@ -348,12 +348,47 @@ def _ambiguous_dataset():
 def test_reliability_flanks_beat_middle():
     aln, _ = _ambiguous_dataset()
     rep = reliability.analyse(aln, do_perturbation=True)
-    assert rep.col_combined.shape == (aln.length,)
-    left = np.nanmean(rep.col_combined[:20])
-    mid = np.nanmean(rep.col_combined[20:aln.length - 20])
-    assert left > mid                              # flanks more reliable
+    for which in ("match", "stability"):
+        col = rep.column_scores(which)
+        assert col.shape == (aln.length,)
+        left = np.nanmean(col[:20])
+        mid = np.nanmean(col[20:aln.length - 20])
+        assert left > mid, which                   # flanks more reliable, by either score
     keep = rep.keep_mask(0.5)
     assert reliability.apply_mask(aln, keep).length == int(keep.sum())
+
+
+def test_the_two_scores_are_not_averaged():
+    aln, _ = _ambiguous_dataset()
+    rep = reliability.analyse(aln, do_perturbation=True)
+    assert not hasattr(rep, "col_combined") and not hasattr(rep, "cell_combined")
+    assert rep.column_scores() is rep.col_consistency            # match is the default
+    assert rep.column_scores("stability") is rep.col_perturbation
+    assert rep.cell_scores("consistency") is rep.cell_consistency  # old names still work
+    with pytest.raises(ValueError):
+        rep.column_scores("combined")
+
+
+def test_stability_gap_settings_centre_on_the_estimate():
+    lo, hi = progressive.DELTA_RANGE
+    assert reliability.gap_settings(0.04) == pytest.approx((0.02, 0.04, 0.08))
+    assert reliability.gap_settings(0.15) == pytest.approx((0.075, 0.15, hi))   # clamped
+    assert reliability.gap_settings(lo)[0] == lo
+
+
+def test_stability_aligns_under_the_estimated_gap_settings(monkeypatch):
+    aln, _ = _ambiguous_dataset()
+    _model, delta, epsilon = progressive.estimate_params(aln.rows, aln.alphabet)
+    seen = []
+    real = progressive.align
+
+    def spy(*args, **kw):
+        seen.append((kw["delta"], kw["epsilon"]))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(progressive, "align", spy)
+    reliability.perturbation(aln, n_replicates=3)
+    assert seen == [(d, epsilon) for d in reliability.gap_settings(delta)]
 
 
 def test_disagreement_runs_and_scores():
@@ -452,10 +487,26 @@ def test_probe_residue_is_local_and_bounded():
     assert np.nanmax(probs) <= 1.0001
 
 
-def test_reliability_cell_combined_shape():
+def test_reliability_cell_scores_shape():
     aln, _ = _ambiguous_dataset()
     rep = reliability.analyse(aln, do_perturbation=False)
-    assert rep.cell_combined.shape == (aln.n_seqs, aln.length)
+    for which in ("match", "stability"):
+        assert rep.cell_scores(which).shape == (aln.n_seqs, aln.length)
+    assert np.isnan(rep.cell_scores("stability")).all()     # not run
+
+
+def test_probe_residue_cells_are_per_residue():
+    aln, _ = _ambiguous_dataset()
+    cells = posterior.probe_residue_cells(aln, 0, 2)
+    assert cells.shape == (aln.n_seqs, aln.length)
+    assert np.isnan(cells[0]).all()                 # nothing in the probed residue's own row
+    gaps = np.array([[ch == "-" for ch in r] for r in aln.rows])
+    assert np.isnan(cells[gaps]).all()              # nor at gaps
+    assert np.nanmax(cells) <= 1.0001
+    # the column summary is the mean over the sequences
+    col = posterior.probe_residue(aln, 0, 2)
+    with np.errstate(all="ignore"):
+        assert np.allclose(col, np.nanmean(cells, axis=0), equal_nan=True)
 
 
 # --- io -------------------------------------------------------------------- #

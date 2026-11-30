@@ -4,6 +4,7 @@ import os
 import time
 
 import pytest
+import numpy as np
 
 pytest.importorskip("PySide6")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -61,11 +62,11 @@ def test_confidence_colour_and_probe_render():
     win._set_alignment(aln)
 
     rep = reliability.analyse(aln, do_perturbation=False)
-    win.canvas.set_cell_scores(rep.cell_combined)
-    win.canvas.set_color_mode("confidence")
+    win.canvas.set_cell_scores(rep.cell_consistency)
+    win.canvas.set_color_mode("match")
     win.canvas.grab()
 
-    win.canvas.set_probe(posterior.probe_residue(aln, 0, 2), 0, 2)
+    win.canvas.set_probe(posterior.probe_residue_cells(aln, 0, 2), 0, 2)
     win.canvas.grab()
 
     win.posterior.set_region(0, aln.length)
@@ -117,9 +118,8 @@ def test_track_dropdown_selects_overlays():
     assert win.canvas._nt_scores is not None
     assert win.canvas._score_label == "Conservation"
     win.reliability = reliability.analyse(aln, do_perturbation=False)   # pre-cache
-    win._perturbation_skipped = True            # as if the user chose consistency only
-    win.track_combo.setCurrentText("Consistency")
-    assert win.canvas._score_label == "Consistency"
+    win.track_combo.setCurrentText("Match probability")
+    assert win.canvas._score_label == "Match probability"
     win.track_combo.setCurrentText("(none)")
     assert win.canvas._nt_scores is None
 
@@ -352,10 +352,10 @@ def test_figure_export_handlers_and_hotspots(tmp_path):
     win._set_alignment(progressive.align(
         [("a", "ATGCATGCATGCAAACATGC"), ("b", "ATGCATGCATGCATGC"),
          ("c", "ATGCATGCATGCGGGCATGC")], Alphabet.DNA))
-    # the report needs the reliability analysis, which runs in the background
+    # the report needs the match probability, which runs in the background
     win._ensure_reliability(lambda: None)
     assert _pump_until(lambda: win.reliability is not None and win._job is None, 60)
-    assert win.reliability.n_replicates_ok            # small data: nothing to ask about
+    assert not win.reliability.n_replicates_ok        # and nothing more
     # the figure-export handlers (bypassing the file dialog) all produce files
     win._last_probe = (0, 4)
     base = {"seq_i": 0, "seq_j": 2, "residue": 4, "selection": False, "theme": "Light"}
@@ -835,17 +835,17 @@ def test_figures_export_every_kind(tmp_path):
     aln = progressive.align([("a", "ACGTACGTACGT"), ("b", "ACGTAAACGTAC"),
                              ("c", "ACGTACGTACGT")], Alphabet.DNA)
     rep = rel_mod.analyse(aln, do_perturbation=False)
-    opt = figures.FigureOptions(reliability=rep.col_combined, title="t")
+    opt = figures.FigureOptions(reliability=rep.col_consistency, title="t")
 
     checks = [
         ("align.svg", lambda p: figures.export_alignment(aln, p, opt=opt)),
         ("align.pdf", lambda p: figures.export_alignment(aln, p, opt=opt)),
         ("card.png", lambda p: figures.homology_card(aln, 0, 2, p)),
         ("logo.png", lambda p: figures.uncertainty_logo(aln, 0, aln.length, p,
-                                                        reliability=rep.col_combined)),
+                                                        reliability=rep.col_consistency)),
         ("arcs.png", lambda p: figures.homology_arcs(aln, 0, 1, 0, aln.length, p)),
-        ("report.png", lambda p: figures.confidence_report(aln, rep.col_combined, p)),
-        ("view.html", lambda p: figures.export_html(aln, p, reliability=rep.col_combined)),
+        ("report.png", lambda p: figures.confidence_report(aln, rep.col_consistency, p)),
+        ("view.html", lambda p: figures.export_html(aln, p, reliability=rep.col_consistency)),
     ]
     for name, fn in checks:
         out = str(tmp_path / name)
@@ -1054,30 +1054,71 @@ def _three_seq_window():
     return win
 
 
-def test_a_long_perturbation_run_is_offered_not_imposed():
+def test_a_long_stability_run_is_offered_not_imposed():
     _app()
     win = _three_seq_window()
     # every run counts as long here: -1, not 0, because Windows' clock can time
-    # a tiny consistency stage as 0 s, making the estimate 0 and never over 0
+    # a tiny match-probability stage as 0 s, making the estimate 0 and never over 0
     win._ASK_ABOVE_S = -1
     asked = []
     win._confirm_perturbation = lambda secs: asked.append(secs) or False
-    win.track_combo.setCurrentText("Reliability")
+    win.track_combo.setCurrentText("Stability")
     assert _pump_until(lambda: win._job is None and win.reliability is not None, 30)
-    assert asked and win.reliability.n_replicates_ok == 0      # consistency only
-    assert win.canvas._score_label == "Reliability (consistency only)"
+    assert asked and win.reliability.n_replicates_ok == 0      # declined
+    assert win.track_combo.currentIndex() == 0                 # so nothing to show
 
-    # asking for the perturbation track by name offers the run again
+    # asking for it by name again offers the run again
     win._confirm_perturbation = lambda secs: True
-    win.track_combo.setCurrentText("Perturbation")
+    win.track_combo.setCurrentText("Stability")
     assert _pump_until(lambda: win._job is None and win.reliability.n_replicates_ok > 0, 60)
-    assert win.canvas._score_label == "Perturbation"
+    assert win.canvas._score_label == "Stability"
+
+
+def test_match_probability_never_starts_the_stability_ensemble():
+    _app()
+    win = _three_seq_window()
+    win._ASK_ABOVE_S = -1                        # would ask, if it were ever offered
+    asked = []
+    win._confirm_perturbation = lambda secs: asked.append(secs) or True
+    win.track_combo.setCurrentText("Match probability")
+    assert _pump_until(lambda: win._job is None and win.reliability is not None, 30)
+    assert win.canvas._score_label == "Match probability"
+    win.color_combo.setCurrentText("Match probability")
+    win._next_hotspot()
+    _pump_until(lambda: False, 1)
+    assert not asked and win._job is None and win.reliability.n_replicates_ok == 0
+    assert win.canvas.color_mode == "match"
+    win._mask_residues_below()                   # an edit: the scores are dropped after
+    _pump_until(lambda: False, 1)
+    assert not asked and win._job is None
+
+
+def test_residues_are_coloured_by_either_score_or_by_their_column():
+    _app()
+    win = _three_seq_window()
+    win.color_combo.setCurrentText("Stability")
+    assert _pump_until(lambda: win._job is None and win.reliability is not None
+                       and win.reliability.n_replicates_ok > 0, 60)
+    rep = win.reliability
+    assert win.canvas.color_mode == "stability"
+    assert np.array_equal(win.canvas._cell_scores, rep.cell_perturbation, equal_nan=True)
+
+    win.color_combo.setCurrentText("Match probability")
+    assert win.canvas.color_mode == "match"
+    assert np.array_equal(win.canvas._cell_scores, rep.cell_consistency, equal_nan=True)
+
+    win.whole_column_act.setChecked(True)        # every residue takes its column's score
+    cells = np.asarray(win.canvas._cell_scores)
+    assert cells.shape == (win.aln.n_seqs, win.aln.length)
+    assert np.array_equal(cells, np.tile(rep.col_consistency, (win.aln.n_seqs, 1)),
+                          equal_nan=True)
+    win.canvas.grab()
 
 
 def test_cancelling_the_analysis_leaves_the_window_as_it_was():
     _app()
     win = _three_seq_window()
-    win.track_combo.setCurrentText("Reliability")
+    win.track_combo.setCurrentText("Match probability")
     assert win._job is not None
     win._cancel_job(win._job)
     assert _pump_until(lambda: win._job is None, 30)
@@ -1088,7 +1129,7 @@ def test_cancelling_the_analysis_leaves_the_window_as_it_was():
 def test_an_edit_drops_the_running_analysis():
     _app()
     win = _three_seq_window()
-    win.track_combo.setCurrentText("Reliability")
+    win.track_combo.setCurrentText("Match probability")
     assert win._job is not None
     win._set_alignment(progressive.align([("x", "ACGTACGT"), ("y", "ACGTAAGT")], Alphabet.DNA))
     assert win._job is None and win.reliability is None
@@ -1103,7 +1144,7 @@ def test_progress_dialog_says_how_long_is_left():
     assert duration(20) == "less than a minute"
     assert duration(40 * 60) == "40 min"
     assert duration(3 * 3600) == "3.0 h"
-    dlg = JobProgress("CRAIC", "Reliability")
+    dlg = JobProgress("CRAIC", "Match probability")
     dlg._t0 -= 60                                # a minute in, a quarter done
     dlg.update_progress(25, 100)
     assert "About 3 min left" in dlg.labelText()

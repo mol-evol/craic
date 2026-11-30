@@ -64,7 +64,7 @@ def exclusive_pair(combo_a: QComboBox, combo_b: QComboBox) -> None:
 class ScoreLegend(QWidget):
     """Colour key for the reliability ramp.
 
-    The confidence colouring and the column score track both use
+    The score colourings and the column score track all use
     ``colors.score_color``, a continuous red-amber-green ramp. Without a key,
     a residue painted some shade of orange tells the user only that it is not at
     an extreme — not whether it is better or worse than the orange beside it. So
@@ -75,14 +75,23 @@ class ScoreLegend(QWidget):
 
     _PAD = 12          # room for the "0" and "1" end labels, outside the ramp
 
-    #: What the ramp means, per colouring mode. The bar is identical in both —
+    #: What the ramp means, per colouring mode. The bar is identical in all —
     #: what changes is the claim it makes, and reading a residue as "unreliable"
     #: when it is in fact "wrongly placed" is exactly the confusion to avoid.
     _MEANING = {
-        "confidence":
-            "Confidence: red = the alignment is guessing here, green = well "
-            "supported. Grey means the column could not be scored (no "
-            "residue-pair evidence), which is not the same as a low score.",
+        "residue":
+            "Column score: red = low, green = high. Grey means the column could "
+            "not be scored, which is not the same as a low score.",
+        "match":
+            "Match probability: the mean posterior probability that a residue is "
+            "homologous to the others in its column. Red = the sequences give "
+            "little support, green = strong support. Grey means no residue-pair "
+            "evidence (nothing else in the column), which is not a low score.",
+        "stability":
+            "Stability: how often a residue keeps its column partners when the "
+            "sequences are re-aligned under other guide trees and gap settings. "
+            "Red = the placement depends on those choices, green = it does not. "
+            "Grey means no residue-pair evidence, which is not a low score.",
         "truth":
             "Correct placement: green = this residue sits with the partners the "
             "known-true alignment gives it, red = it does not. Grey means the "
@@ -93,11 +102,11 @@ class ScoreLegend(QWidget):
         super().__init__(parent)
         self._bar_w = width
         self.setFixedSize(width + 2 * self._PAD + 62, height)
-        self.set_meaning("confidence")
+        self.set_meaning("residue")
 
     def set_meaning(self, mode: str) -> None:
         """Say what the ramp is measuring right now."""
-        self.setToolTip(self._MEANING.get(mode, self._MEANING["confidence"]))
+        self.setToolTip(self._MEANING.get(mode, self._MEANING["residue"]))
 
     def paintEvent(self, _ev):
         from PySide6.QtGui import QFont

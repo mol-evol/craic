@@ -19,10 +19,10 @@ CRAIC to find out which parts of it you should not rely on. See
 
 **Is the reliability score the same as GUIDANCE / TCS / ZORRO?**
 
-No, and the docs try to be careful about this. The consistency score is in the
+No, and the docs try to be careful about this. The match probability is in the
 spirit of TCS and ZORRO — a posterior-based measure of how well the evidence
 supports each column — but it is CRAIC's own implementation over its own
-pair-HMM, so the numbers are not interchangeable with theirs. The perturbation
+pair-HMM, so the numbers are not interchangeable with theirs. The stability
 score is inspired by GUIDANCE but is explicitly *not* equivalent: GUIDANCE
 bootstraps the guide tree and re-runs the aligner that built the alignment,
 typically ~100 times; CRAIC runs 16 replicates of its own engine. It is a
@@ -71,8 +71,8 @@ and that neither file has been trimmed.
 
 **Can I get the reliability numbers without the GUI?**
 
-Yes. `craic score aln.fasta -o scores.tsv` writes per-column consistency,
-perturbation, combined score, gap fraction and similarity; add
+Yes. `craic score aln.fasta -o scores.tsv` writes the per-column match
+probability, stability, gap fraction and similarity; add
 `--reference truth.fasta` for per-column correctness alongside. Nothing on the
 headless path imports Qt, so it works over SSH and in a job script. See the
 [command line reference](reference/command-line.md).

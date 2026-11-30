@@ -38,14 +38,14 @@ Most viewers show you one alignment and one coloring. CRAIC gives you four
 complementary, evidence-based views of where an alignment is trustworthy and where it
 is guessing:
 
-**1 · Reliability overlay + live masking.** Every column and residue gets a confidence
-score from two independent signals — a *consistency* score (the pair-HMM posterior that
-the residues a column groups together really are homologous, in the spirit of T-Coffee's
-TCS / ZORRO) and a *perturbation* score (how many of a residue's asserted homologies
-survive re-alignment across an ensemble of perturbed guide trees and gap regimes — a
-stability probe in the spirit of GUIDANCE, though not equivalent to it; see *Scope and
-honest limitations*). A threshold slider previews exactly which columns a mask would
-drop — *before* you commit — and exports the masked alignment.
+**1 · Reliability overlay + live masking.** Every column and residue gets two scores,
+shown side by side rather than averaged — the *match probability* (the pair-HMM posterior
+probability that the residues a column groups together really are homologous, in the
+spirit of T-Coffee's TCS / ZORRO) and *stability* (how many of a residue's asserted
+homologies survive re-alignment across an ensemble of perturbed guide trees and gap
+settings around the estimated ones — in the spirit of GUIDANCE, though not equivalent to
+it; see *Scope and honest limitations*). A threshold slider previews exactly which columns
+a mask would drop — *before* you commit — and exports the masked alignment.
 
 Both scores are computed under pair-HMM parameters estimated from the alignment being
 scored, not under a fixed default, and a column that cannot be scored at all is dropped
@@ -53,8 +53,8 @@ by the mask rather than silently kept.
 
 **2 · Multi-aligner disagreement map.** Run several aligners (or, with no external tools
 installed, several gap regimes of the built-in engine), project them onto a common
-coordinate, and color each column by how often the methods agree. Where they fight is
-where you should look. This is one of the most honest signals of alignment ambiguity, and — while tools
+coordinate, and color each column by how often the methods agree — a measure of method
+dependence. Where they fight is where you should look. This is one of the most honest signals of alignment ambiguity, and — while tools
 like SuiteMSA and ALVIS can compare alignments — few interactive viewers surface it
 live alongside the reliability track and posterior explorer.
 
@@ -68,10 +68,12 @@ pair-HMM forward–backward posterior for a region as a heatmap — bright off-d
 *is* the set of alternative homology hypotheses. Four ways to read it, because a confident
 alignment is mostly a boring bright diagonal and the *interesting* part is what's off it:
 
-- **Colour by confidence** — shade the alignment residues themselves by per-residue
-  reliability, so uncertain residues light up exactly where you're already looking.
+- **Colour by a score** — shade the alignment residues themselves by their match
+  probability or stability, so uncertain residues light up exactly where you're already
+  looking (or, with *Colour whole columns*, by their column's score).
 - **Probe a residue** — click any residue to paint its "homology cloud" across the
-  alignment: the other columns it could plausibly belong to. Answers *could this slide?*
+  alignment: each residue of the other sequences tinted by the probability that it is
+  homologous to the one you clicked. Answers *could this slide?*
 - **Residual mode** — subtract the committed alignment so the diagonal goes dark and only
   the genuine alternative-homology mass remains.
 - **Profile mode** — one sequence vs the rest, so the picture reflects the whole MSA
@@ -91,7 +93,7 @@ exactly which columns the aligner got wrong, next to the reliability track that
 tried to predict it. **Teach → Load reference alignment…** does the same with a
 structural reference such as BAliBASE for real data.
 
-The status bar reports SP, TC and the reliability AUC, so "the score works" stops
+The status bar reports SP, TC and the AUC of each score, so "the score works" stops
 being a claim in a paper and becomes something a student watches happen — or
 watches fail, which is at least as instructive. The track and the numbers stay
 live while you edit: nudge a residue, move a block, and the accuracy moves with
@@ -152,8 +154,8 @@ to stdout when `-o` is omitted, and progress to stderr, so the subcommands pipe.
 
 Everything is unified on one primitive: posterior "match" probabilities from a 3-state
 pair-HMM (match / insert / delete, affine gaps), computed by forward–backward in log
-space — the ProbCons idea. That one matrix powers the posterior explorer, the reliability
-consistency score, and a maximum-expected-accuracy built-in aligner.
+space — the ProbCons idea. That one matrix powers the posterior explorer, the match
+probability, and a maximum-expected-accuracy built-in aligner.
 
 ```
 craic/
@@ -224,8 +226,8 @@ otherwise `core: numpy`.
 
 Once it's open: load sequences or an alignment, pick an engine, press **Align**
 (tick **align as protein** for coding nucleotides). Toggle **View** between
-nucleotide / codon / amino acid, and pick a **Track** (Conservation, Reliability,
-Aligner agreement, …) to overlay confidence. Click-drag a column range to drive the
+nucleotide / codon / amino acid, and pick a **Track** (Conservation, Match probability,
+Stability, Aligner agreement, …) to overlay confidence. Click-drag a column range to drive the
 realignment sandbox and posterior explorer; single-click a residue to probe it.
 
 ## Optional: external aligners
@@ -273,14 +275,14 @@ pytest tests          # core tests; GUI smoke tests run if PySide6 is importable
   approximation that costs accuracy on divergent sequences, so it is used only
   when the exact transformation would not fit. Without SciPy, such families
   fall back to alignment without the consistency transformation.
-- The **perturbation score is a sensitivity probe, not GUIDANCE.** GUIDANCE
+- The **stability score is a sensitivity probe, not GUIDANCE.** GUIDANCE
   bootstraps alignment columns to build perturbed guide trees and re-aligns with
   the same aligner that produced the reference, over ~100 replicates. CRAIC uses
   16 replicates of its own built-in engine under plain posterior decoding. On an
   alignment CRAIC produced, that is a genuine guide-tree/gap-model stability
   measure. On an alignment MAFFT or PRANK produced, it also picks up systematic
   between-method difference, so read the disagreement map alongside it.
-- The **consistency score is a goodness-of-fit under CRAIC's own model.** It
+- The **match probability is a goodness-of-fit under CRAIC's own model.** It
   recomputes posteriors from the unaligned sequences, which is not nothing, but
   for a CRAIC-built alignment the score and the alignment come from the same
   pair-HMM. It is not independent evidence in the way TCS — which scores against

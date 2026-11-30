@@ -41,22 +41,23 @@ to see what's conserved.
 
 ## 4. Find the uncertain regions
 
-Choose **Reliability** from the **Track** dropdown — the first time, CRAIC computes the analysis
-in the background and caches it, with a progress window showing the time left. (On a large
-family the perturbation part can take a while; CRAIC then asks first, and you can keep the
-consistency score alone.) It scores every column two independent ways — *consistency*
-(does the unaligned-sequence evidence support this column?) and *perturbation* (do its
-homologies survive re-alignment across an ensemble of bootstrapped guide trees?) — and lights
-up the **track** above the alignment. Green is confident; red/amber is not. The variable loop should glow red
-while the cores stay green.
+Choose **Match probability** from the **Track** dropdown — the first time, CRAIC computes it in
+the background and caches it. It asks whether the unaligned-sequence evidence supports each
+column: the mean posterior probability that the residues the column groups together are
+homologous. It lights up the **track** above the alignment. Green is well supported; red/amber
+is not. The variable loop should glow red while the cores stay green.
 
-Use the **Track** dropdown to switch the band between the combined *Reliability*, *Consistency*,
-and *Perturbation* signals.
+Now choose **Stability**. This asks a different question: do the column's homologies survive
+re-alignment across an ensemble of bootstrapped guide trees and gap settings? It re-aligns the
+sequences sixteen times, with a progress window showing the time left (on a large family
+CRAIC asks first). The two scores are kept apart on purpose: a column can be well supported
+but unstable, or stable but poorly supported.
 
-## 5. Colour the alignment by confidence
+## 5. Colour the alignment by a score
 
-Set the **Colour** dropdown to **Confidence**. Now the residues themselves are shaded by
-reliability, so uncertainty shows up exactly where you're reading.
+Set the **Colour** dropdown to **Match probability** (or **Stability**). Now the residues
+themselves are shaded by their own score, so uncertainty shows up exactly where you're
+reading. **View ▸ Colour whole columns** shades each residue by its column's score instead.
 
 ![Confidence colouring](assets/confidence-colouring.png){ width="100%" }
 

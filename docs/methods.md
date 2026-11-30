@@ -231,14 +231,24 @@ three.
 
 ## 4. Reading the posterior as reliability
 
-Two independent signals, both in [0, 1], both computed under parameters
-estimated from the alignment being scored.
+Two signals, both in [0, 1], both computed under parameters estimated from the
+alignment being scored. They answer different questions and are reported
+separately.
 
-### Consistency score
+### Match probability
 
-For each column, the mean posterior over the residue pairs that column asserts.
-A column grouping residues that the pair-HMM considers unlikely to be homologous
-scores low. Sampled over at most 300 sequence pairs for large families.
+For each column, the mean posterior probability that the residues it groups are
+homologous, over the residue pairs the column asserts. A column grouping residues
+that the pair-HMM considers unlikely to be homologous scores low. Sampled over at
+most 300 sequence pairs for large families. (Before 0.5.16 this was called the
+consistency score, and the code still calls it that.)
+
+Because it is a mean of probabilities, whether it is calibrated can be tested:
+on data with a known alignment, residue pairs are binned by their posterior and
+each bin's mean posterior is compared with the fraction of its pairs that are
+truly homologous (`benchmarks/run_benchmark.py --calibration`). A pairwise
+posterior is not the probability that a column of a *multiple* alignment is
+right, so the test is worth running rather than assuming.
 
 In the spirit of T-Coffee's TCS and of ZORRO, but computed over CRAIC's own
 posteriors — the numbers are **not** interchangeable with either method's, and a
@@ -247,13 +257,18 @@ threshold tuned on one does not transfer.
 Reported per column and per residue. A residue with no partners in its column
 asserts nothing and is left undefined rather than scored a free 1.0.
 
-### Perturbation score
+### Stability
 
-Re-align the same sequences 16 times under perturbed guide trees, cycling
-through three gap regimes (δ = 0.01, 0.03, 0.08), and for each residue score the
-fraction of its originally-asserted homologies that survive the ensemble. Guide
-trees are perturbed by bootstrap-resampling the k-mer feature columns, with light
-jitter on near-ties.
+Re-align the same sequences 16 times under perturbed guide trees and gap settings
+around the estimated ones, and for each residue score the fraction of its
+originally-asserted homologies that survive the ensemble. The replicates cycle
+through half, once and twice the estimated gap-open probability δ̂ (kept within
+[0.005, 0.2], the range δ̂ itself is held to), with the estimated gap-extension
+probability ε̂. Guide trees are perturbed by bootstrap-resampling the k-mer
+feature columns, with light jitter on near-ties. A low score marks a residue
+whose placement depends on a guide tree or gap setting that the data do not fix.
+(Before 0.5.16 this was called the perturbation score, and it cycled through
+fixed gap-open probabilities, 0.01, 0.03 and 0.08, with ε = 0.5.)
 
 **This is not GUIDANCE**, and the difference matters enough to state twice.
 GUIDANCE bootstraps alignment columns, rebuilds guide trees, and re-runs *the
@@ -268,11 +283,19 @@ of an individual column.
 If some replicates fail the survivors are used and the count is recorded; if none
 completes, that is an error rather than a score of zero.
 
-### Combining, and masking
+### Two scores, not one, and masking
 
-The combined score is the mean of the two. The mask is a threshold on whichever
-track is active, previewed live before anything is exported. Columns with no
-score are kept, not dropped — an unscorable column is not a bad column.
+Versions before 0.5.16 also reported the mean of the two as a combined score. It
+has been removed. The two measure different things — how strongly the sequences
+support a column, and whether the column survives other plausible guide trees
+and gap settings — and an average hides which of them is low. Each is shown as a
+column track, as a residue colouring and in the benchmark on its own.
+
+The mask is a threshold on whichever track is active, previewed live before
+anything is exported; residue masking uses the score the residues are coloured
+by. Columns with no score at all are dropped by default, since a column that
+could not be assessed is not evidence (`craic mask --unscored keep` retains
+them).
 
 Whether masking helps is an empirical question and the answer is mixed; see
 [Validation](validation.md), including the finding that masking makes
@@ -348,8 +371,8 @@ the benchmark produces both.
 | all pairs | O(n²L²) | O(n²L²), or O(L²) streaming |
 | consistency transformation | O(n³L²) per iteration | O(n²L²), ~2–6% sparse |
 | progressive merge | O(n²L²) | O(nL) |
-| consistency score | O(n²L²) sampled to 300 pairs | O(nL) |
-| perturbation score | 16 × a full alignment | O(nL) |
+| match probability | O(n²L²) sampled to 300 pairs | O(nL) |
+| stability | 16 × a full alignment | O(nL) |
 
 The cubic term is the binding constraint. Tens of sequences is comfortable, a few
 hundred is slow, a few thousand is out of scope — align those with MAFFT and, if

@@ -7,7 +7,8 @@ only the benchmark needs:
 * Masking gain against a random-mask null and rule-based controls.
 * Tree error: Robinson-Foulds distance between the NJ tree of an alignment and a
   reference topology.
-* The masking-method comparison (CRAIC reliability vs trimAl / Gblocks / gap).
+* The masking-method comparison (CRAIC's scores vs trimAl / Gblocks / gap).
+* Calibration of the match probability against a known alignment.
 """
 
 from __future__ import annotations
@@ -230,7 +231,7 @@ def rf_distance(true_bips: set, inf_bips: set, normalized: bool = True) -> float
 
 
 # --------------------------------------------------------------------------- #
-# Masking-method comparison: CRAIC reliability vs trimAl / Gblocks / gap
+# Masking-method comparison: CRAIC's scores vs trimAl / Gblocks / gap
 # --------------------------------------------------------------------------- #
 
 def _mask_stats(keep, frac, correct, a, n_null: int = 200, seed: int = 0):
@@ -280,16 +281,18 @@ def compare_masking(aln, true_rows, do_perturbation: bool = False):
     frac = col_correct_fraction(list(aln.rows), true_rows)
     correct = frac >= 0.999
     rep = reliability.analyse(aln, do_perturbation=do_perturbation)
-    rel = rep.col_combined if do_perturbation else rep.col_consistency
 
     def scored_auc(score):
         ok = (~np.isnan(frac)) & (~np.isnan(np.asarray(score, dtype=float)))
         return auc(np.asarray(score, float)[ok], correct[ok]) if ok.sum() > 3 else float("nan")
 
     out = {}
-    for name, score in [("CRAIC reliability", rel),
-                        ("gap (MSA_trimmer)", trimming.gap_score(aln)),
-                        ("similarity (trimAl)", trimming.similarity_score(aln))]:
+    scores = [("CRAIC match probability", rep.col_consistency)]
+    if do_perturbation:
+        scores.append(("CRAIC stability", rep.col_perturbation))
+    scores += [("gap (MSA_trimmer)", trimming.gap_score(aln)),
+               ("similarity (trimAl)", trimming.similarity_score(aln))]
+    for name, score in scores:
         # Each continuous score is cut at its own median, so every method here
         # retains a comparable share of columns; the AUC is threshold-free and
         # is the number to compare.
@@ -303,3 +306,76 @@ def compare_masking(aln, true_rows, do_perturbation: bool = False):
         keep = np.asarray(keep, dtype=bool)
         out[name] = _mask_stats(keep, frac, correct, scored_auc(keep.astype(float)))
     return out
+
+
+# --------------------------------------------------------------------------- #
+# Calibration of the match probability
+# --------------------------------------------------------------------------- #
+
+def pair_calibration(aln, true_rows: List[str], bins: int = 10,
+                     max_pairs: Optional[int] = None, seed: int = 0) -> np.ndarray:
+    """Is the match probability calibrated?
+
+    For every residue pair that ``aln`` puts in one column, the pair-HMM
+    posterior that the two are homologous — the quantity the match probability
+    averages — against whether the true alignment also puts them in one
+    column. The posteriors are computed exactly as the score computes them:
+    under parameters estimated from ``aln``, over the same sample of sequence
+    pairs. ``true_rows`` must list the sequences in ``aln``'s order.
+
+    Returns a ``(bins, 3)`` array: per posterior bin on [0, 1], the number of
+    pairs, the sum of their posteriors and the number truly homologous. Arrays
+    from several alignments add, so they can be pooled before
+    :func:`calibration_table` reads them. A calibrated score has, in every bin,
+    a fraction truly homologous equal to the mean posterior.
+    """
+    from craic import accel, domain, progressive
+    from craic.ambiguity import reliability
+
+    model, delta, epsilon = progressive.estimate_params(aln.rows, aln.alphabet)
+    n = aln.n_seqs
+    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    max_pairs = reliability.MAX_PAIRS if max_pairs is None else max_pairs
+    if len(pairs) > max_pairs:                     # the sample consistency() draws
+        rng = np.random.default_rng(seed)
+        pairs = [pairs[k] for k in rng.choice(len(pairs), max_pairs, replace=False)]
+    maps = [domain.residue_index_array(r) for r in aln.rows]
+    true_cols = [np.flatnonzero(domain.residue_index_array(r) >= 0) for r in true_rows]
+    out = np.zeros((bins, 3))
+    for i, j in pairs:
+        both = (maps[i] >= 0) & (maps[j] >= 0)
+        if not both.any():
+            continue
+        P = accel.posterior_matrix(aln.rows[i], aln.rows[j], model, delta, epsilon)
+        ri, rj = maps[i][both], maps[j][both]
+        post = P[ri, rj]
+        homologous = true_cols[i][ri] == true_cols[j][rj]
+        b = np.minimum(bins - 1, (post * bins).astype(int))
+        np.add.at(out[:, 0], b, 1)
+        np.add.at(out[:, 1], b, post)
+        np.add.at(out[:, 2], b, homologous)
+    return out
+
+
+def calibration_table(counts: np.ndarray) -> List[dict]:
+    """Rows of a reliability diagram from :func:`pair_calibration`'s counts:
+    per bin, its range, the pairs in it, their mean posterior and the fraction
+    truly homologous. Empty bins are left out."""
+    bins = counts.shape[0]
+    rows = []
+    for k in range(bins):
+        n, total, hits = counts[k]
+        if n:
+            rows.append({"bin_lo": k / bins, "bin_hi": (k + 1) / bins, "n_pairs": int(n),
+                         "mean_posterior": float(total / n),
+                         "fraction_homologous": float(hits / n)})
+    return rows
+
+
+def expected_calibration_error(counts: np.ndarray) -> float:
+    """Pair-weighted mean |mean posterior - fraction homologous| over the bins."""
+    n = counts[:, 0]
+    if not n.sum():
+        return float("nan")
+    gap = np.abs(counts[:, 1] - counts[:, 2])      # n * |mean posterior - fraction|
+    return float(gap.sum() / n.sum())

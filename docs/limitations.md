@@ -31,14 +31,15 @@ same limit applies to scoring an alignment built elsewhere. Large families shoul
 be aligned with MAFFT and, if you want per-column reliability on them, scored
 with TCS or GUIDANCE rather than with CRAIC.
 
-The reliability analysis is dominated by the perturbation score, which
-re-aligns the sequences sixteen times. For 36 proteins of 1,000 residues the
-consistency score takes about a minute of processor time and the perturbation
-score about 40 minutes, shared among the cores. The window shows the time left,
-asks before a perturbation run of more than two minutes (the consistency score
-alone is always available), and can cancel at any point.
+The reliability analysis is dominated by the stability score, which re-aligns
+the sequences sixteen times. For 36 proteins of 1,000 residues the match
+probability takes about a minute of processor time and the stability score
+about 40 minutes, shared among the cores. The stability score is computed only
+when you ask for it (its track or its colouring); everything else uses the match
+probability. The window shows the time left, asks before a stability run of
+more than two minutes, and can cancel at any point.
 
-## The perturbation score is not GUIDANCE
+## The stability score is not GUIDANCE
 
 It is inspired by GUIDANCE and it is not equivalent to it, in two ways that
 matter:
@@ -46,8 +47,8 @@ matter:
 - GUIDANCE bootstraps the guide tree and re-runs **the aligner that built the
   alignment**, typically ~100 times. CRAIC runs **16 replicates of its own
   engine**, regardless of which engine produced the alignment being scored. So
-  when you score a MAFFT alignment, the perturbation component is asking how
-  stable those columns are under *CRAIC's* model, not under MAFFT's.
+  when you score a MAFFT alignment, the stability score is asking how stable
+  those columns are under *CRAIC's* model, not under MAFFT's.
 - 16 replicates is a small ensemble. The score is correspondingly noisy at the
   level of an individual column.
 
@@ -55,7 +56,7 @@ It is a cheap, weak relative of the published method. If you need GUIDANCE
 numbers, run GUIDANCE — the server at `guidance.tau.ac.il` is live and
 GUIDANCE3 is pip-installable.
 
-## The consistency score is not TCS
+## The match probability is not TCS
 
 Same caveat in a different place. It is in the spirit of T-Coffee's TCS and of
 ZORRO — a posterior-based measure of how well the evidence supports each column —

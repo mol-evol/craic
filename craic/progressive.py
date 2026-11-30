@@ -364,6 +364,10 @@ def estimate_params(rows: Sequence[str], alphabet: Alphabet):
     return emission_model(kind, theta), delta, epsilon
 
 
+#: The range the estimated gap-open probability is clamped to.
+DELTA_RANGE = (0.005, 0.2)
+
+
 def _estimate_gaps(rows: Sequence[str]) -> Tuple[float, float]:
     opens = gappos = respos = 0
     for r in rows:
@@ -379,7 +383,8 @@ def _estimate_gaps(rows: Sequence[str]) -> Tuple[float, float]:
                 prev_gap = False
     delta = opens / max(1, respos + opens)
     epsilon = (1.0 - opens / gappos) if gappos else 0.4
-    return min(0.2, max(0.005, delta)), min(0.9, max(0.1, epsilon))
+    lo, hi = DELTA_RANGE
+    return min(hi, max(lo, delta)), min(0.9, max(0.1, epsilon))
 
 
 # --------------------------------------------------------------------------- #

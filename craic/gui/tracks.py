@@ -17,7 +17,8 @@ what ``kind`` records:
 ``score``      a per-column array, computed immediately from the alignment
 ``mask``       a boolean keep-mask chosen by the method itself (the rule-based
                trimmers), shown over conservation for context
-``reliability``  needs the reliability report, which runs in the background
+``reliability``  needs the reliability report (match probability or stability),
+                 which runs in the background
 ``agreement``    needs the multi-aligner comparison, also background
 ``truth``        needs a reference alignment to have been loaded
 ``none``         no overlay
@@ -58,9 +59,8 @@ def build(conservation, trimming) -> List[Track]:
     return [
         Track("none", "(none)", "none"),
         Track("conservation", "Conservation", "score", conservation),
-        Track("reliability", "Reliability", "reliability", field="col_combined"),
-        Track("consistency", "Consistency", "reliability", field="col_consistency"),
-        Track("perturbation", "Perturbation", "reliability", field="col_perturbation"),
+        Track("consistency", "Match probability", "reliability", field="col_consistency"),
+        Track("perturbation", "Stability", "reliability", field="col_perturbation"),
         Track("agreement", "Aligner agreement", "agreement"),
         Track("gap", "Gap fraction (MSA_trimmer)", "score", trimming.gap_score),
         Track("similarity", "Similarity (trimAl)", "score", trimming.similarity_score),

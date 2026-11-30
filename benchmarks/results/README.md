@@ -35,10 +35,11 @@ rows are unchanged. `residue_masking_ml.csv` is from 0.5.10 and has not been re-
 
 Two scope notes that matter for reading these numbers:
 
-* The `rel_auc` column is the **consistency** score alone. The runs were made
+* The `rel_auc` column is the **consistency** score alone, which 0.5.16 renamed
+  the match probability (and its column `match_auc`). The runs were made
   without `--perturbation`, which is roughly an order of magnitude more
-  expensive; the combined score the interface shows by default adds the
-  perturbation ensemble on top.
+  expensive. The combined score the interface showed by default before 0.5.16
+  averaged in the perturbation ensemble; it has since been removed.
 * Larger BAliBASE families exceed the compute budget — the consistency analysis
   is cubic in the number of sequences — and families that any aligner failed to
   complete are excluded from **every** aligner's mean, so the comparison stays

@@ -12,11 +12,13 @@ records = io.read_records("seqs.fasta")
 aln = progressive.align(records, Alphabet.PROTEIN)
 
 report = reliability.analyse(aln, do_perturbation=True)
-print(report.col_combined)                  # per-column reliability, 0..1
+print(report.column_scores("match"))        # per-column match probability, 0..1
+print(report.column_scores("stability"))    # per-column stability, 0..1
+print(report.cell_scores("match"))          # per residue (n x length, nan at gaps)
 
 truth = io.load_alignment("truth.fasta", alphabet=Alphabet.PROTEIN)
 acc = evaluate.compare_to_reference(aln, truth)
-print(acc.sp, acc.tc, acc.reliability_auc(report.col_combined))
+print(acc.sp, acc.tc, acc.reliability_auc(report.column_scores("match")))
 ```
 
 Nothing below imports Qt, so all of it works headless.

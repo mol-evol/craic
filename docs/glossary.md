@@ -16,17 +16,16 @@ substitutions alone rarely make a column doubtful.
 aligning the amino acids, and threading the nucleotides back through the result,
 so gaps land on codon boundaries and the reading frame survives.
 
-**Combined score** — CRAIC's headline per-column reliability: the mean of the
-*consistency* and *perturbation* scores. In `[0, 1]`.
+**Combined score** — before 0.5.16, the mean of the match probability and the
+stability score. Removed: the two measure different things, and an average hid
+which was low.
 
 **Conservation** — how similar the residues in a column are. Not reliability: a
 column can be perfectly conserved and completely misplaced. CRAIC shows it as a
 separate track for exactly this reason.
 
-**Consistency score** — per column, the mean pair-HMM posterior over the residue
-pairs the column groups together. High means the unaligned-sequence evidence
-supports the column. In the spirit of T-Coffee's TCS and of ZORRO, but computed
-over CRAIC's own posteriors and so not numerically interchangeable with either.
+**Consistency score** — the earlier name of the *match probability*, and still
+its name in the code.
 
 **Consistency transformation** — the ProbCons idea of re-estimating each pairwise
 posterior using every third sequence, so that evidence from the whole family
@@ -43,8 +42,10 @@ homologous to it. The per-residue counterpart of *reference correctness*, and
 exactly consistent with it — a column's score is the mean of its residues'.
 
 **Disagreement / aligner agreement** — how often the other installed aligners
-reproduce each column of the current alignment. A model-free proxy for
-uncertainty: where methods differ, something is being guessed.
+reproduce each column of the current alignment: a measure of method dependence.
+A low value says the column depends on which aligner made it. That is not the
+same as uncertainty under a model, but where methods differ, something is being
+guessed.
 
 **Gappyout / strict** — trimAl's automatic column-selection rules, reimplemented
 in `craic.ambiguity.trimming`. They choose their own threshold from the
@@ -78,6 +79,13 @@ is an empirical question, and a threshold that removes hard columns will raise
 mean accuracy whatever rule picks them — hence the random and gap-matched
 controls in the benchmark.
 
+**Match probability** — per column, the mean pair-HMM posterior probability that
+the residues it groups together are homologous; per residue, the same over that
+residue's partners. High means the unaligned-sequence evidence supports the
+column. In the spirit of T-Coffee's TCS and of ZORRO, but computed over CRAIC's
+own posteriors and so not numerically interchangeable with either. Called the
+*consistency score* before 0.5.16.
+
 **MEA (maximum expected accuracy)** — decoding an alignment that maximises the
 expected number of correctly aligned residue pairs under the posterior, rather
 than one that maximises a sum of substitution scores minus gap penalties. Gap
@@ -93,10 +101,8 @@ false.
 affine gaps whose forward–backward posteriors are the single primitive
 everything in CRAIC is built on.
 
-**Perturbation score** — per column, the fraction of its asserted homologies that
-survive re-alignment across an ensemble of bootstrapped guide trees and gap
-regimes. Inspired by GUIDANCE but not equivalent to it: 16 replicates of CRAIC's
-own engine, not ~100 of the aligner that built the alignment.
+**Perturbation score** — the earlier name of the *stability* score, and still its
+name in the code.
 
 **Posterior (match probability)** — `P[i, j]`, the probability that residue *i*
 of one sequence is homologous to residue *j* of another, under the pair-HMM. The
@@ -114,8 +120,9 @@ reference such as BAliBASE, or the known-true alignment of a simulated dataset.
 asserts that are true, given a reference. `nan` for a column that asserts no pair
 at all, which can be neither right nor wrong.
 
-**Reliability** — how well supported a column is, as distinct from how conserved
-it is. CRAIC's reliability is the combined score.
+**Reliability** — how trustworthy a column is, as distinct from how conserved it
+is. CRAIC measures it two ways, the *match probability* and *stability*, and
+reports them separately.
 
 **Reliability AUC** — the ROC area under the curve of a reliability score
 predicting which columns are actually correct, given a known answer. 0.5 is
@@ -128,6 +135,13 @@ export keeps the residues and drops all of that.
 
 **SP (sum-of-pairs) score** — the fraction of the reference's homologous residue
 pairs that the alignment recovers. Recall, in other words.
+
+**Stability** — per column, the fraction of its asserted homologies that survive
+re-alignment across an ensemble of bootstrapped guide trees and gap settings
+around the estimated ones; per residue, the same for that residue's partners.
+Inspired by GUIDANCE but not equivalent to it: 16 replicates of CRAIC's own
+engine, not ~100 of the aligner that built the alignment. Called the
+*perturbation score* before 0.5.16.
 
 **TC (total column) score** — the fraction of the reference's columns that the
 alignment reproduces exactly. A much harsher measure than SP: one misplaced

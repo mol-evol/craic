@@ -244,8 +244,8 @@ def test_compare_masking_scores_every_method_including_the_rule_based_ones():
     d = S.simulate(taxa=5, root_len=90, seed=2, indel_rate=3.0, bmax=0.4)
     aln = BuiltinProgressive().align(d["seqs"], Alphabet.DNA)
     res = M.compare_masking(aln, d["true_rows"])
-    assert set(res) == {"CRAIC reliability", "gap (MSA_trimmer)", "similarity (trimAl)",
-                        "trimAl gappyout", "trimAl strict", "Gblocks"}
+    assert set(res) == {"CRAIC match probability", "gap (MSA_trimmer)",
+                        "similarity (trimAl)", "trimAl gappyout", "trimAl strict", "Gblocks"}
     for name, stats in res.items():
         # every method gets an AUC now, so the comparison can be lost
         assert not np.isnan(stats["auc"]), f"{name} has no AUC"

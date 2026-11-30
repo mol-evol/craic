@@ -169,10 +169,10 @@ That is the case for putting the uncertainty in front of them.
 
 ### Reliability: does the score find the wrong columns?
 
-This is the claim that matters. The score used here is the **consistency**
-component alone (the benchmark was run without the perturbation ensemble, which
-is an order of magnitude more expensive); the combined score adds perturbation on
-top of it.
+This is the claim that matters. The score used here is the **match
+probability** (called the consistency score when these runs were made). The
+benchmark was run without the stability ensemble, which is an order of magnitude
+more expensive.
 
 These are CRAIC's own all-column metrics, not the core-block figures above, since
 the AUC is a per-column quantity and needs every column.
@@ -365,8 +365,8 @@ judged wrong — not a better automatic filter.
 
 ## What this does not show
 
-- Nothing here validates the *perturbation* component separately against
-  GUIDANCE, because CRAIC's perturbation score is deliberately not equivalent to
+- Nothing here validates the *stability* score separately against
+  GUIDANCE, because CRAIC's stability score is deliberately not equivalent to
   it (16 replicates of CRAIC's own engine, not ~100 of the aligner under test).
   See [Limitations](limitations.md).
 - Large families are excluded. The consistency-based analysis is O(N³) in
@@ -385,7 +385,7 @@ core makes the whole thing roughly ten times faster but changes no results.
 
 ```bash
 # 1. simulation arm — 360 datasets
-#    The reliability figures are the consistency score alone and the built-in
+#    The reliability figures are the match probability alone and the built-in
 #    engine runs at --effort med, as the published numbers were made; adding
 #    --perturbation, or leaving the effort at its default (max), gives different
 #    numbers.

@@ -33,17 +33,19 @@ neutral wildcard, contributing no spurious homology signal.
 
 ## Reliability: two signals
 
-- **Consistency** (in the spirit of T-Coffee's TCS and ZORRO): for each column, the mean
-  pair-HMM posterior over the residue pairs it groups together. High = the unaligned-sequence
-  evidence supports the column.
-- **Perturbation** (a stability probe in the spirit of GUIDANCE, but not equivalent to it —
-  16 replicates of CRAIC's own engine, not ~100 of the aligner that built the alignment):
-  re-align the same sequences across an ensemble
-  of bootstrapped guide trees — guide-tree uncertainty is a dominant source of alignment error —
-  cycling through a few gap regimes, and measure what fraction of each residue's asserted
+- **Match probability** (in the spirit of T-Coffee's TCS and ZORRO; called *consistency* in
+  the code): for each column, the mean pair-HMM posterior probability that the residues it
+  groups together are homologous. High = the unaligned-sequence evidence supports the column.
+- **Stability** (a probe in the spirit of GUIDANCE, but not equivalent to it — 16 replicates
+  of CRAIC's own engine, not ~100 of the aligner that built the alignment; called
+  *perturbation* in the code): re-align the same sequences across an ensemble of bootstrapped
+  guide trees — guide-tree uncertainty is a dominant source of alignment error — and gap
+  settings around the estimated ones, and measure what fraction of each residue's asserted
   homologies survive. A residue with no asserted partners is left undefined, not scored a free 1.
 
-Both live in `[0, 1]`; the combined score averages them, and the mask is just a threshold.
+Both live in `[0, 1]`, per column and per residue. They are kept apart rather than averaged: a
+column can be well supported but unstable, or stable but poorly supported, and an average hides
+which. The mask is just a threshold on one of them.
 
 ## Disagreement
 

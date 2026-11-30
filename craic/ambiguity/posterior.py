@@ -7,6 +7,8 @@ mass = the alignment has plausible alternative homology hypotheses there.
 
 from __future__ import annotations
 
+import warnings
+
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -163,9 +165,31 @@ def probe_residue(
     posterior (over a sample of other sequences) that it is homologous to each
     alignment column. Returns an array of length aln.length (nan where no data).
 
-    A residue can only realistically shift a short distance, so the pair-HMM is
-    restricted to a ``window`` of columns either side of the residue's own column
-    (with a context margin). That keeps each comparison O(window^2) instead of
+    This is the column summary of :func:`probe_residue_cells`.
+    """
+    cells = probe_residue_cells(aln, seq_i, res_index, model, window)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=RuntimeWarning)
+        return np.nanmean(cells, axis=0)
+
+
+def probe_residue_cells(
+    aln: Alignment,
+    seq_i: int,
+    res_index: int,
+    model: Optional[accel.EmissionModel] = None,
+    window: int = 120,
+) -> np.ndarray:
+    """The homology cloud of one residue of seq_i, residue by residue: for each
+    residue of the other sequences, the posterior probability that it is
+    homologous to the probed one. Returns an (n_seqs, aln.length) array, nan at
+    gaps, in seq_i's own row, and wherever nothing was computed.
+
+    Large alignments are probed against a sample of the other sequences
+    (:func:`_partner_indices`); the rows left out stay nan. A residue can only
+    realistically shift a short distance, so the pair-HMM is restricted to a
+    ``window`` of columns either side of the residue's own column (with a
+    context margin). That keeps each comparison O(window^2) instead of
     O(sequence_length^2), so a click stays responsive on long alignments instead
     of trying to score homology against the entire sequence.
     """
@@ -186,8 +210,7 @@ def probe_residue(
     hi_i = min(len(seq_i_u), res_index + window + margin + 1)
     sub_i = seq_i_u[lo_i:hi_i]
     local_i = res_index - lo_i                          # clicked residue within sub_i
-    acc = np.zeros(L)
-    cnt = np.zeros(L)
+    out = np.full((aln.n_seqs, L), np.nan)
     for j in _partner_indices(aln.n_seqs, seq_i, hi_i - lo_i):
         row_j = aln.rows[j]
         map_j = domain.residue_index(row_j)
@@ -205,11 +228,7 @@ def probe_residue(
         for c, r in zip(cols_j, rj):
             jl = r - lo_j
             if 0 <= jl < prow.shape[0]:
-                acc[c] += prow[jl]
-                cnt[c] += 1
-    out = np.full(L, np.nan)
-    nz = cnt > 0
-    out[nz] = acc[nz] / cnt[nz]
+                out[j, c] = prow[jl]
     return out
 
 

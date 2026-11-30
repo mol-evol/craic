@@ -5,23 +5,29 @@ trustworthy and where it is guessing.
 
 ## 1 · Reliability overlay + live masking
 
-Every column and residue gets a confidence score from two independent signals: a **consistency**
-score (the pair-HMM posterior that the residues a column groups together really are homologous)
-and a **perturbation** score (how many of a residue's asserted homologies survive re-alignment
-under perturbed conditions). Choose **Reliability** from the **Track** dropdown (it computes on
-first use, with a progress window showing the time left; if the perturbation part will take
-more than two minutes CRAIC asks first, and you can keep the consistency score alone), then
-read it on the track, as
-**Confidence** colouring, or as a live mask preview via the **Mask** slider.
+Every column and residue gets two scores, shown side by side rather than averaged:
+
+- **Match probability** — the pair-HMM posterior probability that the residues a column groups
+  together really are homologous. Quick to compute.
+- **Stability** — how many of a residue's asserted homologies survive re-alignment under other
+  guide trees and gap settings around the estimated ones. It re-aligns the sequences sixteen
+  times, so it is computed only when you ask for it, with a progress window showing the time
+  left; if it will take more than two minutes CRAIC asks first.
+
+Choose either from the **Track** dropdown to see it per column, or from the **Colour** dropdown
+to shade each residue by its own score. **View ▸ Colour whole columns** shades every residue by
+its column's score instead. The **Mask** slider previews a column mask on the active track.
 To keep the columns and drop only the unreliable residues in them, use **Mask
-residues below the threshold** (Edit ▸ Edit alignment) — see
+residues below the threshold** (Edit ▸ Edit alignment), which uses the score the residues are
+coloured by — see
 [residue masks](figures-and-curation.md#masking-residues-instead-of-columns).
 
 ## 2 · Multi-aligner disagreement map
 
 Choose **Aligner agreement** from the **Track** dropdown to run several engines (or gap regimes of the built-in
-aligner) and colour each column by how often the methods agree. Where they fight is where you
-should look — disagreement is the most honest signal of ambiguity.
+aligner) and colour each column by how often the methods agree. This measures method
+dependence: a low value says the column depends on which aligner made it. Where the methods
+fight is where you should look.
 
 ## 3 · Local realignment sandbox
 
@@ -35,13 +41,13 @@ the alignment.
 Instead of one hard column assignment, see the pair-HMM posterior for a region. Because a
 confident alignment is mostly a bright, boring diagonal, there are four ways to read it:
 
-**Colour by confidence** — shade residues by reliability, in place.
+**Colour by a score** — shade residues by their match probability or stability, in place.
 
-![Confidence colouring: well-supported residues green, guesswork red](../assets/confidence-colouring.png){ width="100%" }
+![Match-probability colouring: well-supported residues green, guesswork red](../assets/confidence-colouring.png){ width="100%" }
 
-**Probe a residue** — single-click any residue to paint its *homology cloud*: the other columns
-it could plausibly belong to. A tight cloud means solid homology; a spread-out one means it
-could slide.
+**Probe a residue** — single-click any residue to paint its *homology cloud*: each residue of
+the other sequences is tinted by the posterior probability that it is homologous to the one
+you clicked. A tight cloud means solid homology; a spread-out one means it could slide.
 
 ![Probing a residue lights up its candidate columns](../assets/probe.png){ width="100%" }
 

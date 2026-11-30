@@ -44,7 +44,9 @@ _TRACKS = [t.label for t in _TRACK_DEFS]
 _TRUTH_TRACK = track_mod.index_of(_TRACK_DEFS, "truth")
 _CHEAP_TRACKS = frozenset(i for i, t in enumerate(_TRACK_DEFS) if t.cheap and i != 0)
 # The residue-colouring modes, in the order the combo lists them.
-_COLOUR_RESIDUE, _COLOUR_CONFIDENCE, _COLOUR_TRUTH = 0, 1, 2
+_COLOUR_RESIDUE, _COLOUR_MATCH, _COLOUR_STABILITY, _COLOUR_TRUTH = 0, 1, 2, 3
+# The reliability score each score colouring shows, by its name in the code.
+_COLOUR_SCORE = {_COLOUR_MATCH: "consistency", _COLOUR_STABILITY: "perturbation"}
 # Said wherever a long analysis starts without the compiled core.
 _NO_CORE = ("CRAIC's compiled core is not installed, so this runs tens of times more "
             "slowly than it should. Reinstalling CRAIC usually fixes that.")
@@ -111,8 +113,9 @@ class CraicWindow(QMainWindow):
         self.reliability: Optional[rel_mod.Reliability] = None
         self.agreement: Optional[np.ndarray] = None
         self._job: Optional[dict] = None            # the long analysis running, if any
-        self._reliability_waiters: list = []        # what is waiting for the reliability report
-        self._perturbation_skipped = False          # the user settled for consistency alone
+        # (callback, needs stability) pairs waiting for the reliability report
+        self._reliability_waiters: list = []
+        self._perturbation_skipped = False          # the user declined the stability run
         self._consistency_secs: Optional[float] = None
         # Coalesce a burst of edits into one recovery write.
         self._autosave_timer = QTimer(self)
@@ -228,8 +231,10 @@ class CraicWindow(QMainWindow):
         ru = QAction("Unmask selected residues", self); ru.setShortcut("Ctrl+Shift+K")
         ru.triggered.connect(lambda: self._mask_selected_residues(False))
         rt = QAction("Mask residues below the threshold", self)
-        rt.setToolTip("Mask every residue whose reliability is below the Mask "
-                      "slider's value, keeping all columns.")
+        rt.setToolTip("Mask every residue whose score is below the Mask slider's "
+                      "value, keeping all columns. The score is the one the residues "
+                      "are coloured by (Match probability or Stability), or the match "
+                      "probability if they are coloured by something else.")
         rt.triggered.connect(self._mask_residues_below)
         rc = QAction("Clear residue masks", self); rc.triggered.connect(self._clear_residue_masks)
         edit_align = QMenu("Edit alignment", self)
@@ -322,6 +327,14 @@ class CraicWindow(QMainWindow):
         self._zoom_actions = [bigger, smaller, reset_txt]
         for a in self._zoom_actions:
             view_menu.addAction(a)
+        view_menu.addSeparator()
+        self.whole_column_act = QAction("Colour whole columns", self)
+        self.whole_column_act.setCheckable(True)
+        self.whole_column_act.setToolTip(
+            "Colour every residue in a column by the column's score, instead of "
+            "each residue by its own. Applies to the score colourings.")
+        self.whole_column_act.toggled.connect(self._on_colour)
+        view_menu.addAction(self.whole_column_act)
         for a in self._zoom_actions:
             self.addAction(a)        # keep zoom shortcuts live with the menu closed
         view_btn = QToolButton()
@@ -410,7 +423,19 @@ class CraicWindow(QMainWindow):
         tb2.addWidget(self.code_combo)
         tb2.addWidget(QLabel(" Colour: "))
         self.color_combo = QComboBox()
-        self.color_combo.addItems(["Residue", "Confidence", "Correct placement"])
+        self.color_combo.addItems(["Residue", "Match probability", "Stability",
+                                   "Correct placement"])
+        self.color_combo.setItemData(
+            _COLOUR_MATCH,
+            "Colour every residue by the mean posterior probability that it is "
+            "homologous to the residues in its column. Quick to compute.",
+            Qt.ToolTipRole)
+        self.color_combo.setItemData(
+            _COLOUR_STABILITY,
+            "Colour every residue by how often its column partners stay with it "
+            "when the sequences are re-aligned under other guide trees and gap "
+            "settings. Re-aligns the sequences sixteen times.",
+            Qt.ToolTipRole)
         self.color_combo.setItemData(
             _COLOUR_TRUTH,
             "Colour every residue by whether it is where the known-true alignment "
@@ -419,8 +444,8 @@ class CraicWindow(QMainWindow):
         self.color_combo.currentIndexChanged.connect(self._on_colour)
         tb2.addWidget(self.color_combo)
         # Colour key for the red-amber-green reliability ramp. Shown whenever
-        # something on screen is painted with it — the confidence colouring or a
-        # score track — and hidden otherwise so it isn't decoration.
+        # something on screen is painted with it — a score colouring or a score
+        # track — and hidden otherwise so it isn't decoration.
         self.legend = ScoreLegend()
         self.legend.setVisible(False)
         tb2.addWidget(self.legend)
@@ -430,8 +455,9 @@ class CraicWindow(QMainWindow):
         self.track_combo = QComboBox(); self.track_combo.addItems(_TRACKS)
         self.track_combo.currentIndexChanged.connect(self._on_track)
         self.track_combo.setToolTip("Overlay a per-column statistic on the alignment. "
-                                    "Reliability and Aligner agreement are computed on demand "
-                                    "the first time you pick them, then cached.")
+                                    "Match probability, Stability and Aligner agreement are "
+                                    "computed on demand the first time you pick them, then "
+                                    "cached.")
         tb2.addWidget(self.track_combo)
         tb2.addSeparator()
 
@@ -846,13 +872,17 @@ class CraicWindow(QMainWindow):
         a = self.truth
         if label is None:
             label = self._reference_label
-        auc = a.reliability_auc(self.reliability.col_combined) if self.reliability else None
         wrong = int(np.sum(np.nan_to_num(a.col_correct, nan=1.0) < 0.999))
         bits = [f"vs {label}" if label else "vs reference",
                 f"SP={a.sp:.3f}", f"TC={a.tc:.3f}", f"precision={a.precision:.3f}",
                 f"{wrong} columns wrong"]
-        if auc is not None and auc == auc:
-            bits.append(f"reliability AUC={auc:.3f}")
+        rep = self.reliability
+        if rep is not None:
+            for name, scores in (("match", rep.col_consistency),
+                                 ("stability", rep.col_perturbation)):
+                auc = a.reliability_auc(scores)
+                if auc == auc:
+                    bits.append(f"{name} AUC={auc:.3f}")
         self.sel_lbl.setText("  ".join(bits))
 
     def _clear_reference(self):
@@ -871,7 +901,7 @@ class CraicWindow(QMainWindow):
         """Snapshot everything needed to resume this session. The document holds
         the data; the window contributes only the view state."""
         return self.doc.to_session(
-            view={"track": self.track_combo.currentIndex(),
+            view={"track": _TRACK_DEFS[self.track_combo.currentIndex()].key,
                   "threshold": self.thr.value(),
                   "level": self.canvas.level.value,
                   "colour": self.color_combo.currentIndex(),
@@ -902,11 +932,14 @@ class CraicWindow(QMainWindow):
         scheme = view.get("scheme")
         if scheme and self.scheme_combo.findText(scheme) >= 0:
             self.scheme_combo.setCurrentText(scheme)
-        track = view.get("track", 0)
-        # An expensive track is not resumed automatically: restoring a session
-        # should not silently start a minutes-long computation.
-        if isinstance(track, int) and track in _CHEAP_TRACKS:
-            self.track_combo.setCurrentIndex(track)
+        # The track is stored by key; sessions before 0.5.16 stored its position
+        # in a list that has since changed, so a number is not restored. An
+        # expensive track is not resumed either: restoring a session should not
+        # silently start a minutes-long computation.
+        track = view.get("track")
+        keys = [t.key for t in _TRACK_DEFS]
+        if isinstance(track, str) and track in keys and keys.index(track) in _CHEAP_TRACKS:
+            self.track_combo.setCurrentIndex(keys.index(track))
         self._set_dirty(False)
 
     # -- explicit session documents ---------------------------------------- #
@@ -1646,42 +1679,46 @@ class CraicWindow(QMainWindow):
         return False
 
     def _reset_overlay(self, kind):
-        """Put the track (and, for reliability, the colouring) back to plain when
-        the analysis it was waiting for is cancelled."""
+        """Put the track back to none when the analysis it was waiting for is
+        cancelled or did not run."""
         track = _TRACK_DEFS[self.track_combo.currentIndex()]
         if track.kind == kind:
             self.track_combo.blockSignals(True)
             self.track_combo.setCurrentIndex(0)
             self.track_combo.blockSignals(False)
             self.canvas.set_column_scores(None)
-        if kind == "reliability" and self.color_combo.currentIndex() == _COLOUR_CONFIDENCE:
-            self.color_combo.blockSignals(True)
-            self.color_combo.setCurrentIndex(_COLOUR_RESIDUE)
-            self.color_combo.blockSignals(False)
-            self.canvas.set_color_mode("residue")
+        self._update_legend()
+
+    def _colour_by_residue(self):
+        """Back to plain residue colours, without going through _on_colour."""
+        self.color_combo.blockSignals(True)
+        self.color_combo.setCurrentIndex(_COLOUR_RESIDUE)
+        self.color_combo.blockSignals(False)
+        self.canvas.set_color_mode("residue")
         self._update_legend()
 
     #: Ask before starting a perturbation ensemble predicted to take longer (s).
     _ASK_ABOVE_S = 120
 
-    def _ensure_reliability(self, then):
-        """Run ``then`` once the reliability report is ready.
+    def _ensure_reliability(self, then, stability: bool = False):
+        """Run ``then`` once the scores it needs are ready.
 
-        Computed once per alignment, in the background: the consistency score
-        first, which is quick, then the perturbation ensemble, which re-aligns
-        the sequences sixteen times and is nearly all of the cost. Every
-        sequence pair costs about the same in both, so the consistency stage's
-        time predicts the ensemble's; if that is long the user is asked first,
-        and can settle for the consistency score alone.
+        Both are computed once per alignment, in the background. The match
+        probability is quick and is all most features need. The stability score
+        re-aligns the sequences sixteen times and is nearly all of the cost, so
+        it is run only for what shows it (``stability=True``). Every sequence
+        pair costs about the same in both, so the match-probability stage's time
+        predicts the ensemble's; if that is long the user is asked first. If the
+        user declines, ``then`` still runs, and finds no stability scores.
         """
         rep = self.reliability
-        if rep is not None and (rep.n_replicates_ok or self._perturbation_skipped):
-            self.canvas.set_cell_scores(rep.cell_combined)
+        if rep is not None and (not stability or rep.n_replicates_ok
+                                or self._perturbation_skipped):
             then()
             return
         if self._busy_elsewhere("reliability"):
             return
-        self._reliability_waiters.append(then)
+        self._reliability_waiters.append((then, stability))
         if self._job is not None:
             return                                   # already on its way
         if rep is None:
@@ -1698,9 +1735,11 @@ class CraicWindow(QMainWindow):
         def done(cons, secs):
             self._consistency_secs = secs
             self.reliability = rel_mod.combine(aln, cons)
-            self._offer_perturbation()
+            self._release_waiters(stability_ready=False)
+            if self._reliability_waiters:            # something is waiting for stability
+                self._offer_perturbation()
 
-        self._start_job("reliability", "Reliability: consistency score", work, done,
+        self._start_job("reliability", "Match probability", work, done,
                         on_cancel=self._drop_waiters, on_error=self._reliability_failed)
 
     def _offer_perturbation(self):
@@ -1723,23 +1762,22 @@ class CraicWindow(QMainWindow):
             self.reliability = rel_mod.combine(aln, cons, pert, stats)
             self._release_waiters()
 
-        self._start_job("reliability", "Reliability: perturbation score (16 re-alignments)",
+        self._start_job("reliability", "Stability (16 re-alignments)",
                         work, done, on_cancel=self._skip_perturbation,
                         on_error=self._reliability_failed)
 
     def _confirm_perturbation(self, seconds: float) -> bool:
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Question)
-        box.setWindowTitle("Perturbation score")
-        box.setText("The consistency score is ready. The perturbation score will take "
+        box.setWindowTitle("Stability score")
+        box.setText("The match probability is ready. The stability score will take "
                     f"about {duration(seconds)} more on this computer.")
         box.setInformativeText(
             f"It re-aligns all {self.aln.n_seqs:,} sequences sixteen times. You can cancel "
-            "it part-way and keep the consistency score. Without it, Reliability shows "
-            "the consistency score alone."
+            "it part-way; the match probability is kept either way."
             + ("\n\n" + _NO_CORE if accel.backend() != "rust" else ""))
         run = box.addButton("Run it", QMessageBox.AcceptRole)
-        box.addButton("Consistency only", QMessageBox.RejectRole)
+        box.addButton("Not now", QMessageBox.RejectRole)
         box.setDefaultButton(run)
         box.exec()
         return box.clickedButton() is run
@@ -1747,20 +1785,23 @@ class CraicWindow(QMainWindow):
     def _skip_perturbation(self):
         self._perturbation_skipped = True
         self.statusBar().showMessage(
-            "Reliability is the consistency score alone: the perturbation score was not run.",
-            8000)
+            "The stability score was not run; the match probability is available.", 8000)
         self._release_waiters()
 
-    def _release_waiters(self):
-        waiters, self._reliability_waiters = self._reliability_waiters, []
-        if self.reliability is not None:
-            self.canvas.set_cell_scores(self.reliability.cell_combined)
-        for then in waiters:
-            then()
+    def _release_waiters(self, stability_ready: bool = True):
+        """Run what was waiting for the scores: everything, or, when only the
+        match probability is ready, what needs nothing more."""
+        waiting = self._reliability_waiters
+        self._reliability_waiters = [w for w in waiting if w[1] and not stability_ready]
+        for then, needs_stability in waiting:
+            if stability_ready or not needs_stability:
+                then()
 
     def _drop_waiters(self):
         self._reliability_waiters = []
         self._reset_overlay("reliability")
+        if self.color_combo.currentIndex() in _COLOUR_SCORE:
+            self._colour_by_residue()
 
     def _reliability_failed(self, msg):
         self._reliability_waiters = []
@@ -1768,22 +1809,40 @@ class CraicWindow(QMainWindow):
 
     def _on_colour(self, *_):
         idx = self.color_combo.currentIndex()
-        if idx == _COLOUR_CONFIDENCE:
-            def show():
-                self.canvas.set_color_mode("confidence")
-                self._update_legend()
-            self._ensure_reliability(show)
+        if idx in _COLOUR_SCORE:
+            stability = idx == _COLOUR_STABILITY
+            if stability:
+                self._perturbation_skipped = False     # asked for by name: offer it again
+            self._ensure_reliability(self._paint_score_cells, stability)
         elif idx == _COLOUR_TRUTH:
             if not self._paint_truth_cells():
-                self.color_combo.blockSignals(True)
-                self.color_combo.setCurrentIndex(_COLOUR_RESIDUE)
-                self.color_combo.blockSignals(False)
-                self.canvas.set_color_mode("residue")
+                self._colour_by_residue()
                 QMessageBox.information(self, "No known answer", self._no_truth_message())
             self._update_legend()
         else:
             self.canvas.set_color_mode("residue")
             self._update_legend()
+
+    def _per_cell(self, cells: np.ndarray, col: np.ndarray) -> np.ndarray:
+        """Per-residue scores to paint: each residue's own, or, with "Colour
+        whole columns" on, its column's (gaps are painted as gaps either way)."""
+        if self.whole_column_act.isChecked():
+            return np.broadcast_to(np.asarray(col, dtype=float), np.shape(cells))
+        return cells
+
+    def _paint_score_cells(self):
+        """Colour residues by the score the colour box names, once it is ready."""
+        key = _COLOUR_SCORE.get(self.color_combo.currentIndex())
+        rep = self.reliability
+        if key is None or rep is None:
+            return                     # the choice changed while the scores were computed
+        if key == "perturbation" and not rep.n_replicates_ok:
+            self._colour_by_residue()  # the stability score was not run
+            return
+        self.canvas.set_cell_scores(self._per_cell(rep.cell_scores(key),
+                                                   rep.column_scores(key)))
+        self.canvas.set_color_mode("match" if key == "consistency" else "stability")
+        self._update_legend()
 
     def _no_truth_message(self) -> str:
         """Why truth mode is unavailable, in terms of what to do about it.
@@ -1813,14 +1872,14 @@ class CraicWindow(QMainWindow):
         cells = self.doc.truth_cells
         if cells is None:
             return False
-        self.canvas.set_cell_scores(cells)
+        self.canvas.set_cell_scores(self._per_cell(cells, self.truth.col_correct))
         self.canvas.set_color_mode("truth")
         return True
 
     def _update_legend(self):
         """Show the reliability colour key exactly when the ramp is on screen."""
         mode = self.canvas.color_mode
-        painted = mode in ("confidence", "truth") or self.canvas.nt_scores is not None
+        painted = mode != "residue" or self.canvas.nt_scores is not None
         self.legend.set_meaning(mode)
         self.legend.setVisible(bool(self.aln is not None and painted))
 
@@ -1836,14 +1895,15 @@ class CraicWindow(QMainWindow):
         aln = self.aln
         model = post_mod.model_for(aln)
         self.statusBar().showMessage(f"Probing residue {res_index + 1} of {aln.ids[seq]}…")
-        run_async(lambda: post_mod.probe_residue(aln, seq, res_index, model),
+        run_async(lambda: post_mod.probe_residue_cells(aln, seq, res_index, model),
                   lambda probs: self._on_probe(probs, seq, nt_col),
                   self._on_error)
 
     def _on_probe(self, probs, seq, nt_col):
         self.statusBar().clearMessage()
         self.canvas.set_probe(probs, seq, nt_col)
-        self.sel_lbl.setText("probe: brighter columns = where this residue could also align")
+        self.sel_lbl.setText("probe: brighter residues = those this residue could be "
+                             "homologous to")
 
     # ----- figures, reports, hotspots --------------------------------------- #
     def _region_nt(self):
@@ -1854,7 +1914,7 @@ class CraicWindow(QMainWindow):
         """Render a figure from an explicit parameter dict (see FigureExportDialog)."""
         aln = self.aln
         level = self.canvas.level
-        rel = self.reliability.col_combined if self.reliability else None
+        rel = self.reliability.col_consistency if self.reliability else None
         theme = v.get("theme", "Light")
         sel = self.canvas.selection_nt()
         if v.get("selection") and sel:
@@ -1867,7 +1927,7 @@ class CraicWindow(QMainWindow):
                                         reliability=rel, title="CRAIC — alignment", theme=theme)
             figures.export_alignment(aln, path, opt=opt)
         elif kind == "report":
-            figures.confidence_report(aln, self.reliability.col_combined, path, theme=theme)
+            figures.confidence_report(aln, self.reliability.col_consistency, path, theme=theme)
         elif kind == "logo":
             figures.uncertainty_logo(aln, c0, c1, path, reliability=rel, level=level, theme=theme)
         elif kind == "arcs":
@@ -1931,7 +1991,7 @@ class CraicWindow(QMainWindow):
         self._ensure_reliability(self._show_next_hotspot)
 
     def _show_next_hotspot(self):
-        hs = report_mod.hotspots(self.reliability.col_combined)
+        hs = report_mod.hotspots(self.reliability.col_consistency)
         if not hs:
             self.statusBar().showMessage("No ambiguous hotspots — the alignment looks clean.", 5000)
             return
@@ -1940,7 +2000,7 @@ class CraicWindow(QMainWindow):
         self.canvas.select_nt_range(h.col_start, h.col_stop)
         self.sel_lbl.setText(
             f"hotspot {self._hotspot_idx + 1}/{len(hs)}: columns {h.col_start + 1}–{h.col_stop} "
-            f"(reliability {h.mean_reliability:.2f})")
+            f"(match probability {h.mean_reliability:.2f})")
 
     def _compare_alignment(self, *_):
         if not self.aln:
@@ -2217,20 +2277,25 @@ class CraicWindow(QMainWindow):
             return
         thr = self.thr.value() / 100.0
 
+        # The score the residues are coloured by, so the mask matches what is on
+        # screen; the match probability when they are coloured by something else.
+        key = _COLOUR_SCORE.get(self.color_combo.currentIndex(), "consistency")
+        name = "stability" if key == "perturbation" else "match probability"
+
         def apply():
-            below = rel_mod.residues_below(self.aln, self.reliability.cell_combined, thr)
+            below = rel_mod.residues_below(self.aln, self.reliability.cell_scores(key), thr)
             current = rel_mod.residue_mask(self.aln)
             new = rel_mod.merge_masks(current, below)
             added = rel_mod.mask_size(new) - rel_mod.mask_size(current)
             if not added:
-                self.sel_lbl.setText(f"no unmasked residue scores below {thr:.2f}")
+                self.sel_lbl.setText(f"no unmasked residue has {name} below {thr:.2f}")
                 return
             self._apply_edit(rel_mod.with_residue_mask(self.aln, new),
-                             f"masked {added} residue(s) with reliability < {thr:.2f}")
-            self.sel_lbl.setText(f"masked {added} residue(s) below {thr:.2f}; "
+                             f"masked {added} residue(s) with {name} < {thr:.2f}")
+            self.sel_lbl.setText(f"masked {added} residue(s) with {name} below {thr:.2f}; "
                                  f"{rel_mod.mask_size(new)} masked in all")
 
-        self._ensure_reliability(apply)
+        self._ensure_reliability(apply, stability=key == "perturbation")
 
     def _clear_residue_masks(self):
         if not self.aln or not rel_mod.residue_mask(self.aln):
@@ -2305,9 +2370,10 @@ class CraicWindow(QMainWindow):
         elif track.kind == "mask":
             self._apply_binary_trim(track.compute, track.label)
         elif track.kind == "reliability":
-            if track.key == "perturbation":
+            stability = track.field == "col_perturbation"
+            if stability:
                 self._perturbation_skipped = False     # asked for by name: offer it again
-            self._ensure_reliability(lambda: self._apply_reliability_track(track))
+            self._ensure_reliability(lambda: self._apply_reliability_track(track), stability)
         elif track.kind == "agreement":
             if self.agreement is not None:
                 self._show_track(self.agreement, track.label)
@@ -2321,14 +2387,12 @@ class CraicWindow(QMainWindow):
             self._report_accuracy()            # …and keep the numbers current
 
     def _apply_reliability_track(self, track):
-        label = track.label
-        if not self.reliability.n_replicates_ok:          # consistency only
-            if track.key == "perturbation":
-                self._reset_overlay("reliability")
-                return
-            if track.key == "reliability":
-                label += " (consistency only)"
-        self._show_track(getattr(self.reliability, track.field), label)
+        if _TRACK_DEFS[self.track_combo.currentIndex()] is not track:
+            return                     # the choice changed while the scores were computed
+        if track.field == "col_perturbation" and not self.reliability.n_replicates_ok:
+            self._reset_overlay("reliability")             # the stability score was not run
+            return
+        self._show_track(getattr(self.reliability, track.field), track.label)
 
     def _show_track(self, scores, label):
         self.canvas.set_column_scores(scores, label)
@@ -2432,7 +2496,7 @@ class CraicWindow(QMainWindow):
         if self.aln is None or (keep is None and not residues):
             QMessageBox.information(self, "Nothing to mask",
                                     "Pick a Track or trimming method first "
-                                    "(e.g. Reliability, Gblocks, or Conservation), "
+                                    "(e.g. Match probability, Gblocks, or Conservation), "
                                     "or mask some residues.")
             return
         # Residues first, while their positions still mean something; then columns.

@@ -1,19 +1,23 @@
 """Per-column / per-residue reliability + live masking.
 
-Two complementary, well-grounded signals:
+Two signals, kept apart because they measure different things:
 
-* **consistency** (TCS / heads-style): for each alignment column, average the
-  pair-HMM posterior P(res_i ~ res_j) over the residue pairs that column
-  asserts are homologous. High = the unaligned-sequence evidence supports the
-  column. Uses the CRAIC core directly.
-* **perturbation** (guide-tree / gap-regime sensitivity, in the spirit of
-  GUIDANCE but not equivalent to it): re-align the same sequences under an
-  ensemble of perturbed guide trees across a few gap regimes, and measure what
-  fraction of each residue's asserted homologies survive. See
-  :func:`perturbation` for what the ensemble does and does not sample.
+* **match probability** (``consistency`` in the code): for each alignment
+  column, the mean pair-HMM posterior P(res_i ~ res_j) over the residue pairs
+  that column asserts are homologous. It asks how strongly the unaligned
+  sequences support the column, and it is a probability, so whether it is
+  calibrated can be tested against a known alignment.
+* **stability** (``perturbation`` in the code): re-align the same sequences
+  under an ensemble of perturbed guide trees and gap settings around the
+  estimated ones, and measure what fraction of each residue's asserted
+  homologies survive. It asks whether the column depends on choices the data
+  do not fix. See :func:`perturbation` for what the ensemble does and does not
+  sample.
 
-Both live in [0, 1]; ``combined`` averages them. A threshold turns either into a
-column mask that the viewer previews live before you commit.
+Both live in [0, 1]. They are not averaged: a column can be well supported but
+unstable, or stable but poorly supported, and an average hides which. A
+threshold on either turns it into a column mask that the viewer previews live
+before you commit.
 
 Two properties this module is careful about, because getting either wrong
 produces a plausible-looking number that is wrong:
@@ -59,8 +63,23 @@ def _col_nanmean(mat: np.ndarray) -> np.ndarray:
         return np.nanmean(mat, axis=0)
 
 
+#: The two scores, by the names the interface uses and by their names in the
+#: code. Both spellings are accepted wherever a score is chosen by name.
+SCORE_NAMES = {"match": "consistency", "consistency": "consistency",
+               "stability": "perturbation", "perturbation": "perturbation"}
+
+
+def score_key(which: str) -> str:
+    """``"consistency"`` or ``"perturbation"`` for any accepted score name."""
+    try:
+        return SCORE_NAMES[which]
+    except KeyError:
+        raise ValueError(f"no score called {which!r}; "
+                         f"choose from {', '.join(SCORE_NAMES)}") from None
+
+
 # --------------------------------------------------------------------------- #
-# Consistency (uses the pair-HMM posterior core)
+# Match probability (consistency; uses the pair-HMM posterior core)
 # --------------------------------------------------------------------------- #
 
 #: Sequence pairs the consistency score samples at most (all of them below).
@@ -136,15 +155,19 @@ def consistency(
 
 
 # --------------------------------------------------------------------------- #
-# Perturbation (guide-tree / gap-regime sensitivity)
+# Stability (perturbation: guide-tree / gap-setting sensitivity)
 # --------------------------------------------------------------------------- #
 
-# Pair-HMM gap-open probabilities cycled across the replicates, spanning roughly
-# an order of magnitude either side of the usual estimate so that the ensemble
-# samples gap-model uncertainty as well as guide-tree uncertainty. These are
-# tool defaults, not calibrated quantities: they set the scale of the score, so
-# they are exposed as an argument and documented rather than buried.
-_PERTURB_DELTAS = (0.01, 0.03, 0.08)
+#: Multiples of the estimated gap-open probability that the replicates cycle
+#: through: half, the estimate itself, and double.
+GAP_FACTORS = (0.5, 1.0, 2.0)
+
+
+def gap_settings(delta: float) -> Tuple[float, ...]:
+    """Gap-open probabilities for the ensemble: :data:`GAP_FACTORS` times the
+    estimate, kept inside the range the estimate itself is held to."""
+    lo, hi = progressive.DELTA_RANGE
+    return tuple(min(hi, max(lo, f * delta)) for f in GAP_FACTORS)
 
 
 def perturbation(
@@ -152,23 +175,30 @@ def perturbation(
     alphabet: Optional[Alphabet] = None,
     n_replicates: int = 16,
     seed: int = 0,
-    deltas: Tuple[float, ...] = _PERTURB_DELTAS,
+    deltas: Optional[Tuple[float, ...]] = None,
     stats: Optional[Dict[str, int]] = None,
     progress=None,
     cancelled=None,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Return (col_score[length], cell_score[n, length] with nan at gaps).
 
-    Re-align the same sequences under ``n_replicates`` perturbed guide trees
-    (cycling through the gap regimes in ``deltas``) and, for each residue, score
-    the fraction of its reference-asserted homologies that survive across the
-    ensemble. A residue with no asserted partners (a singleton column) has no
-    residue-pair evidence and is left nan rather than scored a free 1.0.
+    Re-align the same sequences under ``n_replicates`` perturbed guide trees,
+    cycling through the gap-open probabilities in ``deltas``, and, for each
+    residue, score the fraction of its reference-asserted homologies that
+    survive across the ensemble. A residue with no asserted partners (a
+    singleton column) has no residue-pair evidence and is left nan rather than
+    scored a free 1.0.
+
+    The gap settings are centred on the ones estimated from the alignment
+    itself: ``deltas`` defaults to half, once and twice the estimated gap-open
+    probability (:func:`gap_settings`), and the gap-extension probability is
+    the estimated one. The ensemble therefore varies the gap model over values
+    the data make plausible, not over fixed values that may be far from them.
 
     **What this is.** A sensitivity analysis of one engine: how stable are the
-    homologies this alignment asserts, when the guide tree is perturbed and the
-    gap model is varied? Low scores mark residues whose placement is an artefact
-    of a particular tree or gap cost.
+    homologies this alignment asserts across plausible guide trees and gap
+    settings? Low scores mark residues whose placement is an artefact of a
+    particular tree or gap cost.
 
     **What this is not.** It is not GUIDANCE. GUIDANCE bootstraps alignment
     columns to build perturbed guide trees and re-aligns with the *same* aligner
@@ -193,7 +223,9 @@ def perturbation(
     seqs = [domain.ungap(r) for r in aln.rows]
     records = [(str(i), s) for i, s in enumerate(seqs)]
 
-    model, _est_delta, _est_epsilon = progressive.estimate_params(aln.rows, alphabet)
+    model, est_delta, est_epsilon = progressive.estimate_params(aln.rows, alphabet)
+    if deltas is None:
+        deltas = gap_settings(est_delta)
 
     wanted = max(1, n_replicates)
     per_rep = len(seqs) * (len(seqs) - 1) // 2
@@ -212,7 +244,7 @@ def perturbation(
         try:
             alts.append(progressive.align(
                 records, alphabet, model=model,
-                delta=deltas[i % len(deltas)], epsilon=0.5,
+                delta=deltas[i % len(deltas)], epsilon=est_epsilon,
                 estimate=False, consistency_iters=0, guide_seed=seed + i + 1,
                 cancelled=cancelled, tick=tick))
         except accel.Cancelled:
@@ -288,7 +320,7 @@ def perturbation(
 
 
 # --------------------------------------------------------------------------- #
-# Combined report + masking
+# The report + masking
 # --------------------------------------------------------------------------- #
 
 def keep_mask(
@@ -326,45 +358,32 @@ def keep_mask(
 
 @dataclass
 class Reliability:
+    """Both scores, per column and per residue (n x length, nan at gaps).
+
+    The perturbation arrays are all nan until the ensemble has run;
+    ``n_replicates_ok`` is then 0.
+    """
     length: int
     col_consistency: np.ndarray
     col_perturbation: np.ndarray
-    col_combined: np.ndarray
     cell_consistency: np.ndarray
     cell_perturbation: np.ndarray
     #: replicates that completed / failed in the perturbation ensemble
     n_replicates_ok: int = 0
     n_replicates_failed: int = 0
 
-    @property
-    def cell_combined(self) -> np.ndarray:
-        """Per-residue confidence (n x length), nan at gaps — for colouring the
-        alignment by reliability."""
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", category=RuntimeWarning)
-            return np.nanmean(
-                np.stack([self.cell_consistency, self.cell_perturbation]), axis=0
-            )
+    def column_scores(self, which: str = "match") -> np.ndarray:
+        """One score per column; ``which`` is any name in :data:`SCORE_NAMES`."""
+        return getattr(self, "col_" + score_key(which))
 
-    def column_scores(self, which: str = "combined") -> np.ndarray:
-        return {
-            "combined": self.col_combined,
-            "consistency": self.col_consistency,
-            "perturbation": self.col_perturbation,
-        }[which]
-
-    def keep_mask(self, threshold: float, which: str = "combined",
-                  unscored: str = "drop") -> np.ndarray:
-        return keep_mask(self.column_scores(which), threshold, unscored)
-
-    def cell_scores(self, which: str = "combined") -> np.ndarray:
+    def cell_scores(self, which: str = "match") -> np.ndarray:
         """Per-residue scores (n x length, nan at gaps) — the residue analogue
         of :meth:`column_scores`."""
-        return {
-            "combined": self.cell_combined,
-            "consistency": self.cell_consistency,
-            "perturbation": self.cell_perturbation,
-        }[which]
+        return getattr(self, "cell_" + score_key(which))
+
+    def keep_mask(self, threshold: float, which: str = "match",
+                  unscored: str = "drop") -> np.ndarray:
+        return keep_mask(self.column_scores(which), threshold, unscored)
 
 
 def analyse(
@@ -375,7 +394,7 @@ def analyse(
     progress=None,
     cancelled=None,
 ) -> Reliability:
-    """Both scores and their combination.
+    """Both scores (the match probability alone if ``do_perturbation`` is off).
 
     ``progress(done, total)`` counts sequence pairs over both stages together
     (see :func:`work`); ``cancelled()`` is polled throughout and a cancel raises
@@ -414,8 +433,7 @@ def combine(aln: Alignment, cons, pert=None, stats: Optional[Dict[str, int]] = N
             ) -> Reliability:
     """Assemble a report from :func:`consistency`'s and, optionally,
     :func:`perturbation`'s ``(col, cell)`` results. Without the perturbation
-    scores, ``combined`` is the consistency score alone and
-    ``n_replicates_ok`` is 0."""
+    scores, the stability arrays are nan and ``n_replicates_ok`` is 0."""
     col_c, cell_c = cons
     stats = stats or {}
     if pert is None:
@@ -423,9 +441,8 @@ def combine(aln: Alignment, cons, pert=None, stats: Optional[Dict[str, int]] = N
         cell_p = np.full((aln.n_seqs, aln.length), np.nan)
     else:
         col_p, cell_p = pert
-    combined = _col_nanmean(np.vstack([col_c, col_p]))
     return Reliability(
-        aln.length, col_c, col_p, combined, cell_c, cell_p,
+        aln.length, col_c, col_p, cell_c, cell_p,
         n_replicates_ok=stats.get("n_ok", 0),
         n_replicates_failed=stats.get("n_failed", 0),
     )

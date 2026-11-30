@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.5.16 — two scores, not one
+
+**The averaged score is gone.** The interface's default "Reliability" was the
+mean of the consistency and perturbation scores, which measure different
+things, so a low average did not say which was low. Each score is now shown,
+coloured and reported on its own, under names that say what it measures:
+
+- **Match probability** (formerly the consistency score): the mean pair-HMM
+  posterior probability that the residues a column groups together are
+  homologous.
+- **Stability** (formerly the perturbation score): the fraction of a residue's
+  column partners that stay with it when the sequences are re-aligned under
+  other guide trees and gap settings.
+
+The code keeps its old names (`col_consistency`, `col_perturbation`), and the
+old names are accepted wherever a score is chosen by name.
+
+**Residues can be coloured by either score.** The Colour box offers Match
+probability and Stability in place of Confidence. View ▸ Colour whole columns
+shades each residue by its column's score instead of its own. "Mask residues
+below the threshold" uses the score the residues are coloured by.
+
+**Match probability never starts the stability run.** Its track, its
+colouring, the hotspots, the confidence report and figure export need only the
+match probability, so they no longer wait for sixteen re-alignments. Stability
+is computed only for its own track or colouring.
+
+**Stability's gap settings centre on the estimated ones.** The replicates
+cycled through fixed gap-open probabilities (0.01, 0.03, 0.08) with a fixed
+gap-extension probability (0.5). They now cycle through half, once and twice
+the gap-open probability estimated from the alignment, with the estimated
+gap-extension probability.
+
+**The homology cloud shows residues.** Clicking a residue tints each residue of
+the other sequences by the posterior probability that it is homologous to the
+clicked one. It tinted whole columns by their mean.
+
+**The command line and the benchmark report both scores.** `craic score` heads
+its columns `match_probability` and `stability`, drops `combined`, and prints
+an AUC for each against a reference. `craic mask --which` takes `match` (the
+default) or `stability`, and runs the stability ensemble only when it is
+asked for. The benchmark writes `match_auc` and `stab_auc` in place of
+`rel_auc`, and `--calibration` tests whether the match probability is
+calibrated: residue pairs binned by posterior against the fraction truly
+homologous.
+
+**Sessions save the track by name.** Removing a track changed the positions
+of the others, so a session from an earlier version does not restore its
+track. 295 tests pass.
+
 ## 0.5.15 — fixes from the MBE review
 
 **Simulated indels can be one residue long.** The simulator drew indel lengths
