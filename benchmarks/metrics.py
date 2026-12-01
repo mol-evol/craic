@@ -230,6 +230,39 @@ def rf_distance(true_bips: set, inf_bips: set, normalized: bool = True) -> float
     return float(rf / denom) if denom else 0.0
 
 
+def matching_split_distance(bips1: set, bips2: set, n_leaves: int) -> float:
+    """Matching split distance between two trees (Lin, Rajan & Moret 2012;
+    Bogdanowicz & Giaro 2012).
+
+    Each tree is its set of non-trivial bipartitions, written as the side that
+    excludes a fixed reference leaf (as :func:`true_tree_bipartitions` and the
+    tree builders here write them). Two splits cost the number of leaves that
+    must change sides to turn one into the other, ``min(d, n - d)`` where ``d``
+    is the size of the symmetric difference of their sides. The distance is the
+    cost of the cheapest one-to-one matching of the two trees' splits. Unlike
+    Robinson-Foulds, a split that is wrong by one leaf costs 1, not 2. If one
+    tree has fewer splits (a polytomy), each unmatched split costs the leaves on
+    its smaller side.
+    """
+    from scipy.optimize import linear_sum_assignment
+
+    a, b = list(bips1), list(bips2)
+    if not a and not b:
+        return 0.0
+    k = max(len(a), len(b))
+    cost = np.zeros((k, k))
+    for i in range(k):
+        for j in range(k):
+            if i < len(a) and j < len(b):
+                d = len(a[i] ^ b[j])
+            else:
+                side = a[i] if i < len(a) else b[j]
+                d = len(side)
+            cost[i, j] = min(d, n_leaves - d)
+    r, c = linear_sum_assignment(cost)
+    return float(cost[r, c].sum())
+
+
 # --------------------------------------------------------------------------- #
 # Masking-method comparison: CRAIC's scores vs trimAl / Gblocks / gap
 # --------------------------------------------------------------------------- #

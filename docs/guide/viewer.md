@@ -47,7 +47,9 @@ similarity** to group similar sequences, **Remove gap columns** to drop all-gap 
 
 - **Scroll** to pan; **Ctrl/⌘ + scroll** to zoom the cell size.
 - **Click-drag** a column range — this is the *selection* that drives the realignment sandbox
-  and the posterior explorer.
+  and the posterior explorer. Drag across rows as well to select a **block**: those sequences
+  in those columns, outlined in amber, for **Realign selected sequences against the rest**
+  or **Mask selected residues**.
 - **Single-click** a residue to *probe* it (see [Ambiguity tools](ambiguity-tools.md)).
 
 ## Tracks and masking

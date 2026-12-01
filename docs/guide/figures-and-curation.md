@@ -72,9 +72,10 @@ all recorded on the provenance log and fully undoable:
 | **Pin selected columns** (`Ctrl/⌘ P`) | Mark the selected columns as trusted. Pinned columns are drawn with a gold bar above the grid. |
 | **Unpin selected columns** (`Ctrl/⌘ ⇧ P`) / **Clear all pins** | Remove pins. |
 | **Realign around pinned columns** | Keep the pinned columns fixed and let the engine re-solve only the uncertain stretches between them. The pins move with their columns, so the blocks you trust stay pinned afterwards. |
+| **Realign selected sequences against the rest** (`Ctrl/⌘ ⇧ R`) | Re-align the selected sequences' part of the selected columns — or of the whole alignment, if no columns are selected — against the other sequences, which keep their alignment to one another. Columns outside the block are not touched. Select the block by dragging across its rows and columns, or click sequence names and then drag a column range. |
 | **Mask selected residues** (`Ctrl/⌘ K`) | Mark the residues under the selection (the selected sequences across the selected columns, or just the residue under the cursor) as unreliable. The column stays; the residues are drawn grey and hatched. |
 | **Unmask selected residues** (`Ctrl/⌘ ⇧ K`) / **Clear residue masks** | Remove residue masks. |
-| **Mask residues below the threshold** | Mask every residue whose reliability is below the **Mask** slider's value, keeping every column. |
+| **Mask residues below the threshold** | Mask every residue whose score is below the **Mask** slider's value, keeping every column. The score is the one the residues are coloured by, or the match probability. |
 
 ### Masking residues instead of columns
 

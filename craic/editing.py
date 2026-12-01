@@ -226,3 +226,48 @@ def anchored_realign(aln: Alignment, anchors: Sequence[int], engine, **opts) -> 
     if moved:
         new.meta["anchors"] = moved
     return new
+
+
+def realign_rows(aln: Alignment, rows: Sequence[int], col_start: int = 0,
+                 col_stop: Optional[int] = None) -> Optional[Alignment]:
+    """Re-align some sequences' stretch of a block against the rest, which stay put.
+
+    Within columns ``[col_start, col_stop)`` the other sequences are held as a
+    fixed profile, keeping their alignment to one another. The chosen
+    sequences' residues in the block are aligned to each other and then to that
+    profile, using the built-in engine's pair-HMM posteriors under parameters
+    estimated from the whole alignment. Columns outside the block are not
+    touched. Returns ``None`` when there is nothing to do: none of the chosen
+    sequences, or none of the others, has a residue in the block.
+    """
+    from . import accel, progressive
+    from .domain import ungap
+
+    col_stop = aln.length if col_stop is None else col_stop
+    chosen = sorted({r for r in rows if 0 <= r < aln.n_seqs})
+    block = [r[col_start:col_stop] for r in aln.rows]
+    moving = [(i, ungap(block[i])) for i in chosen if ungap(block[i])]
+    fixed = [(i, block[i]) for i in range(aln.n_seqs)
+             if i not in chosen and ungap(block[i])]
+    if not moving or not fixed:
+        return None
+    width = len(block[0])
+    keep = [c for c in range(width) if any(row[c] != "-" for _, row in fixed)]
+    fixed = [(i, "".join(row[c] for c in keep)) for i, row in fixed]
+
+    model, delta, epsilon = progressive.estimate_params(aln.rows, aln.alphabet)
+    if len(moving) > 1:
+        sub = progressive.align([(str(i), s) for i, s in moving], aln.alphabet,
+                                model=model, delta=delta, epsilon=epsilon, estimate=False)
+        by_id = dict(zip(sub.ids, sub.rows))
+        moving = [(i, by_id[str(i)]) for i, _ in moving]
+    seqs = {i: ungap(row) for i, row in fixed + moving}
+
+    def post(x, y):
+        return accel.posterior_matrix(seqs[x], seqs[y], model, delta, epsilon)
+
+    merged = dict(progressive._merge(fixed, moving, post))
+    new_width = len(next(iter(merged.values())))
+    new_rows = [r[:col_start] + merged.get(i, "-" * new_width) + r[col_stop:]
+                for i, r in enumerate(aln.rows)]
+    return _aln(aln, new_rows)

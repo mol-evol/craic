@@ -1085,3 +1085,81 @@ def test_make_app_bundle_launches_this_python(tmp_path):
     assert info["CFBundleShortVersionString"] == __version__
     launcher = (app / "Contents" / "MacOS" / "CRAIC").read_text()
     assert f'exec "{sys.executable}" -m craic' in launcher
+
+
+def test_realigning_some_rows_moves_only_them_and_only_inside_the_block():
+    from craic import editing
+
+    fixed = ["AAMKVLAAGIVGLLLAQCC", "AAMKVLAAGIVGLLLAQCC", "AAMKVIAAGLVGLLLAQCC"]
+    shifted = "AA--MKVLAAGIVGLLLAQ"           # the last row's middle is two columns late
+    aln = Alignment(list("abcd"), fixed + [shifted], Alphabet.PROTEIN)
+    new = editing.realign_rows(aln, [3], 2, 19)
+    assert new.rows[:3] == [r[:2] + r[2:] for r in fixed]          # the others keep theirs
+    assert new.rows[3] == "AAMKVLAAGIVGLLLAQ--"                    # moved into register
+    assert all(r[:2] == "AA" for r in new.rows)                    # flank untouched
+    assert editing.realign_rows(aln, [3], 0, 0) is None            # empty block
+    assert editing.realign_rows(aln, [0, 1, 2, 3], 2, 19) is None  # nothing left in place
+
+
+def test_sequence_weights_share_credit_among_close_relatives():
+    w = reliability.sequence_weights(["ACGTACGT", "ACGTACGT", "ACGTACGT", "TGCATGCA"])
+    assert np.isclose(w.mean(), 1.0)
+    assert np.allclose(w[:3], w[0]) and w[3] > 2.5 * w[0]       # the odd one out
+
+
+def test_match_probability_variants():
+    aln, _ = _ambiguous_dataset()
+    stats = {}
+    joint = reliability.consistency(aln, weighted=True, transform=True, gaps=False,
+                                    stats=stats)[0]
+    plain = reliability.consistency(aln, weighted=False, transform=False, gaps=False)[0]
+    assert stats["transformed"]
+    assert joint.shape == plain.shape and not np.allclose(joint, plain, equal_nan=True)
+    ok = ~np.isnan(joint)
+    assert (joint[ok] >= 0).all() and (joint[ok] <= 1.0001).all()
+    # too little memory for the transformation: the pairwise posteriors are used
+    stats = {}
+    fallback = reliability.consistency(aln, transform=True, gaps=False, mem_gb=0.0,
+                                       stats=stats)[0]
+    assert not stats["transformed"] and np.allclose(fallback, plain, equal_nan=True)
+
+
+def test_stability_aligns_every_other_replicate_reversed(monkeypatch):
+    aln, _ = _ambiguous_dataset()
+    firsts = []
+    real = progressive.align
+
+    def spy(records, *args, **kw):
+        firsts.append(records[0][1])
+        return real(records, *args, **kw)
+
+    monkeypatch.setattr(progressive, "align", spy)
+    reliability.perturbation(aln, n_replicates=4)
+    seq0 = aln.rows[0].replace("-", "")
+    assert firsts == [seq0, seq0[::-1], seq0, seq0[::-1]]
+    firsts.clear()
+    reliability.perturbation(aln, n_replicates=2, hot=False)
+    assert firsts == [seq0, seq0]
+
+
+@pytest.mark.parametrize("key", ["tcs", "zorro"])
+def test_other_programs_score_every_column_when_installed(key):
+    from craic.ambiguity import external
+    scorer = external.SCORERS[key]
+    if scorer.missing():
+        pytest.skip(scorer.missing())
+    aln, _ = _ambiguous_dataset()
+    scores = scorer.score(aln, timeout=120)
+    assert scores.shape == (aln.length,)
+    ok = ~np.isnan(scores)
+    assert ok.any() and (scores[ok] >= 0).all() and (scores[ok] <= 1).all()
+
+
+def test_scoring_gaps_marks_a_column_that_leaves_out_a_partner():
+    rows = ["MKVLAAG-IVGLLLAQ", "MKVLAAG-IVGLLLAQ", "MKVLAA-GIVGLLLAQ"]
+    aln = Alignment(list("abc"), rows, Alphabet.PROTEIN)
+    pairs_only = reliability.consistency(aln, gaps=False)[0]
+    with_gaps = reliability.consistency(aln)[0]                    # the default
+    assert pairs_only[6] > 0.5                 # the two G's that are together agree
+    assert with_gaps[6] < pairs_only[6] - 0.2  # but the third G belongs with them
+    assert np.isnan(pairs_only[7]) and with_gaps[7] < 0.5   # the stray G, alone

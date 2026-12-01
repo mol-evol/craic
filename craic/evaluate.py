@@ -245,6 +245,41 @@ def true_column_grid(inf_rows: Sequence[str], true_rows: Sequence[str]) -> np.nd
     return grid
 
 
+def col_exact(inf_rows: Sequence[str], true_rows: Sequence[str],
+              grid: Optional[np.ndarray] = None) -> np.ndarray:
+    """Per inferred column, whether it reproduces one reference column exactly.
+
+    True when the column holds every residue of a single reference column and
+    nothing else. This is the strict definition of a correct column. Unlike
+    :func:`col_correct_fraction` at 1.0, it also fails a column that leaves out
+    residues the reference puts with the ones it has, and it decides
+    single-residue columns: one is correct only if the reference also leaves
+    that residue alone.
+    """
+    grid = true_column_grid(inf_rows, true_rows) if grid is None else grid
+    ref_size = np.zeros(len(true_rows[0]), dtype=int)
+    for row in true_rows:
+        ref_size += np.fromiter((ch != "-" for ch in row), dtype=int, count=len(row))
+    out = np.zeros(grid.shape[1], dtype=bool)
+    for c in range(grid.shape[1]):
+        cols = grid[:, c][grid[:, c] >= 0]
+        if cols.size and (cols == cols[0]).all():
+            out[c] = ref_size[cols[0]] == cols.size
+    return out
+
+
+def col_in_core(grid: np.ndarray, core: np.ndarray) -> np.ndarray:
+    """Per inferred column, whether any of its residues comes from a reference
+    column marked in ``core`` (BAliBASE's core blocks, say).
+
+    ``grid`` is :func:`true_column_grid`'s. A column that puts a core residue
+    with residues from elsewhere is wrong about that core residue, so it counts.
+    """
+    core = np.asarray(core, dtype=bool)
+    return np.array([bool(core[grid[:, c][grid[:, c] >= 0]].any())
+                     for c in range(grid.shape[1])], dtype=bool)
+
+
 def cell_correct_fraction(inf_rows: Sequence[str], true_rows: Sequence[str],
                           grid: Optional[np.ndarray] = None) -> np.ndarray:
     """Per residue, the fraction of its partners in that column that are homologous.

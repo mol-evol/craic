@@ -204,6 +204,62 @@ score identifies wrong columns *given* an alignment. It says nothing whatever
 about which alignment to prefer, and reading it as if it did would invert the
 answer.
 
+### Five reliability scores on the same alignments (0.5.17)
+
+The AUCs above count a column as correct when every residue pair in it is, over
+all columns. Review pointed out that this passes a column that leaves out
+residues the reference puts there, and that BAliBASE should be scored on its core
+blocks; it also asked how CRAIC's scores compare with the published methods. So
+for 0.5.17 every dataset was aligned once with MAFFT (`--auto`) and every column
+of that one alignment was scored by CRAIC's match probability and stability, by
+TCS (T-Coffee), ZORRO and GUIDANCE2 (100 MAFFT bootstraps). A column is correct
+only if it reproduces one reference column exactly; on BAliBASE only columns with
+a residue from a core block count; the AUC is computed over the columns with at
+least two residues that every method scored. The simulations are AliSim
+(IQ-TREE 3): 16 sequences, root length 300, LG+G4 or HKY+G4, over three
+divergences (mean branch length 0.05, 0.1, 0.2), two indel rates (0.03, 0.1) and
+two indel-length distributions (geometric with mean 2, and a power law with
+exponent 1.7 up to 50), ten replicates of each. Intervals are 95%, from
+resampling datasets.
+
+| score | RV11 (76) | RV12 (88) | AliSim protein (120) | AliSim DNA (120) |
+|---|---|---|---|---|
+| match probability (0.5.17) | 0.910 [0.882, 0.931] | 0.925 [0.911, 0.937] | 0.874 [0.854, 0.889] | 0.916 [0.899, 0.933] |
+| match probability (as submitted) | 0.901 [0.875, 0.920] | 0.887 [0.864, 0.905] | 0.882 [0.864, 0.898] | 0.902 [0.884, 0.918] |
+| stability | 0.913 [0.890, 0.933] | 0.893 [0.874, 0.908] | 0.882 [0.867, 0.896] | 0.927 [0.914, 0.937] |
+| GUIDANCE2 | 0.925 [0.903, 0.944] | 0.890 [0.869, 0.907] | 0.897 [0.881, 0.910] | 0.915 [0.898, 0.929] |
+| ZORRO | 0.953 [0.940, 0.965] | 0.936 [0.925, 0.947] | 0.773 [0.746, 0.800] | 0.862 [0.837, 0.884] |
+| TCS | 0.936 [0.916, 0.951] | 0.913 [0.901, 0.925] | 0.788 [0.762, 0.810] | 0.862 [0.837, 0.884] |
+| columns scored | 9,730 | 20,001 | 44,809 | 44,064 |
+| share correct | 0.40 | 0.76 | 0.65 | 0.34 |
+
+No method is best everywhere. ZORRO and TCS lead on BAliBASE and fall furthest
+on simulated data, where, in the hardest conditions — high divergence, high indel
+rate, power-law indels — their AUCs drop below 0.5. GUIDANCE2 and CRAIC's two
+scores stay within a few points of the best on every set. The breakdown by
+simulation condition is in `benchmarks/results/auc_alisim_conditions.csv`. That
+real and simulated benchmarks rank methods differently is what Nute, Saleh &
+Warnow (2019) found for aligners.
+
+Of the changes to the match probability considered in review, scoring residues
+opposite gaps helped on three of the four sets and is now the default; the
+consistency transformation raised the AUC on BAliBASE (0.912, 0.914) and lowered
+it on simulated data (0.823, 0.890); sequence weights made little difference
+(0.892, 0.883, 0.882, 0.904). Heads-or-tails replicates left stability unchanged.
+
+Single-residue columns assert no homology and no method scores them. Every one
+that touches a BAliBASE core block is wrong (597 in RV11, 415 in RV12), because a
+core column always holds several residues; in the simulations 13% (protein) and
+36% (DNA) of them are.
+
+The match probability is not a calibrated probability of a column being right.
+Binned by its value, the fraction of a column's residue pairs that are truly
+homologous is consistently higher than the score: columns at 0.45 have 66–86% of
+their pairs right. It is a conservative ranking score.
+
+Run time per alignment, on two cores: match probability 1–2 s, stability 15–27 s,
+TCS 2–4 s, ZORRO 2–4 s, GUIDANCE2 73–77 s.
+
 ### Masking, against controls
 
 Masking raises mean accuracy for **any** column score correlated with difficulty,
@@ -363,12 +419,35 @@ approximate consistency transformation, and have not been re-run.
 So residue masks are a curation tool — for a residue you have looked at and
 judged wrong — not a better automatic filter.
 
+### Trees on BAliBASE (figure 2)
+
+The paper's figure 2 (`benchmarks/bali_trees.py`, re-run for 0.5.17 with the
+revised match probability and IQ-TREE 3) compares, for each RV11 and RV12
+family, the LG+G4 tree of its MAFFT alignment with the tree of its reference
+alignment, before and after each mask. Distances are normalised Robinson–Foulds
+and the matching split distance of Lin, Rajan & Moret (2012), here in leaves
+moved per split; means ± s.e. over the families in which every mask left a tree;
+paired Wilcoxon tests.
+
+| | RV11 (62 families) | RV12 (87 families) |
+|---|---|---|
+| columns removed by the mask, median | 67% | 16% |
+| RF, unmasked → columns masked | 0.365 → 0.499 (*p* = 0.024) | 0.265 → 0.265 (*p* = 0.71) |
+| matching split distance, unmasked → columns masked | 0.79 → 1.14 (*p* = 0.005) | 0.66 → 0.67 (*p* = 0.74) |
+| column mask against as many random columns | no difference (*p* = 0.13, 0.23) | better (*p* = 0.027, 0.026) |
+| residues below 0.5 masked, against unmasked | worse (*p* = 0.003, 0.0007) | no difference (*p* = 0.64, 0.71) |
+| lowest-scoring residues against as many random residues | better (*p* = 0.009, 0.015) | better (*p* = 0.0001, 0.006) |
+
+The matching split distance gives the same answers as RF with more power where
+there is an effect. Below 20% identity, masking — of columns or of residues —
+costs tree accuracy; at 20–40% it leaves trees as they were, and the residues
+and columns the score flags are better choices than random ones.
+
 ## What this does not show
 
-- Nothing here validates the *stability* score separately against
-  GUIDANCE, because CRAIC's stability score is deliberately not equivalent to
-  it (16 replicates of CRAIC's own engine, not ~100 of the aligner under test).
-  See [Limitations](limitations.md).
+- The stability score is compared with GUIDANCE2 above, but it is not
+  equivalent to it (16 replicates of CRAIC's own engine, not ~100 of the aligner
+  under test). See [Limitations](limitations.md).
 - Large families are excluded. The consistency-based analysis is O(N³) in
   sequences and O(N²L²) in memory; the benchmark skips any family whose pairwise
   posteriors would exceed a stated budget, and skipped families are excluded from
@@ -409,6 +488,20 @@ python benchmarks/run_benchmark.py --protein \
 python benchmarks/score_balibase.py aligned_out \
     --reference-dir bb3_release --bali-score ./bali_score \
     -o balibase_official.csv
+
+# 4. the five reliability scores (0.5.17); needs t_coffee, zorro, FastTree,
+#    iqtree3 and GUIDANCE2 (see benchmarks/README.md)
+G=/path/to/guidance.v2.02/www/Guidance/guidance.pl
+python benchmarks/compare_scores.py balibase "bb3_release/RV11/*.xml" "bb3_release/RV12/*.xml" \
+    --out scores_balibase.csv --work work_balibase --guidance $G
+python benchmarks/compare_scores.py alisim --seqtype aa --out scores_alisim_aa.csv --work work_aa --guidance $G
+python benchmarks/compare_scores.py alisim --seqtype nuc --out scores_alisim_nuc.csv --work work_nuc --guidance $G
+python benchmarks/compare_scores.py rescore scores_balibase.csv --work work_balibase   # and the other two
+python benchmarks/compare_scores.py summary scores_balibase.csv scores_alisim_*.csv --out auc_table1.csv
+python benchmarks/compare_scores.py summary scores_alisim_*.csv --by condition --out auc_alisim_conditions.csv
+
+# 5. figure 2
+python benchmarks/bali_trees.py bb3_release mafft --out bali_trees_mafft.csv
 ```
 
 Building the official scorer is described in the header of

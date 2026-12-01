@@ -128,6 +128,22 @@ comparison. All six are on Bioconda:
 conda install -c bioconda mafft muscle clustalo probcons prank clustalw
 ```
 
+## Optional: other reliability scores
+
+CRAIC can also run three published column-reliability methods on the alignment
+on screen and show each as a track: **TCS** (T-Coffee), **ZORRO** (which needs
+FastTree) and **GUIDANCE2**. T-Coffee, ZORRO and FastTree are on Bioconda:
+
+```bash
+conda install -c bioconda t-coffee zorro fasttree
+```
+
+GUIDANCE2 is a Perl program from guidance.tau.ac.il. Unpack and build it (`make`),
+install BioPerl (and `Bio::Perl`, now in CPAN's Bio-Procedural) and MAFFT, and
+either put `guidance.pl` on your `PATH` or set `CRAIC_GUIDANCE` to its full path.
+GUIDANCE2 v2.02 cannot score a nucleotide alignment it is given without a one-line
+fix — see the benchmark README — and CRAIC says so if it hits that.
+
 ## Verifying the install
 
 ```bash

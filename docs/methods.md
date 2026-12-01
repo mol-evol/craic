@@ -237,11 +237,31 @@ separately.
 
 ### Match probability
 
-For each column, the mean posterior probability that the residues it groups are
-homologous, over the residue pairs the column asserts. A column grouping residues
-that the pair-HMM considers unlikely to be homologous scores low. Sampled over at
-most 300 sequence pairs for large families. (Before 0.5.16 this was called the
-consistency score, and the code still calls it that.)
+For each column, the mean, over the pairs of sequences it holds residues for, of
+the posterior probability that what the column asserts about the pair is true.
+Two residues in the column assert that they are homologous, with the pair-HMM
+posterior that they are. Since 0.5.17 a residue opposite a gap counts too, as in
+ZORRO: it asserts that it has no partner in the other sequence, with probability
+one minus its posteriors summed over that sequence. A column grouping residues
+the model considers unlikely to be homologous scores low, and so does one that is
+right about the residues it holds but leaves out one that belongs with them.
+Sampled over at most 300 sequence pairs for large families. (Before 0.5.16 this
+was called the consistency score, and the code still calls it that.)
+
+Two further refinements suggested in review are available but off by default,
+because on the benchmark neither helped on both real and simulated data:
+
+- **Posteriors from all the sequences** (`transform=True`). The pairwise
+  posteriors are passed once through the ProbCons consistency transformation,
+  P′(x, y) = (1/n) Σ_z P(x, z) P(z, y), so the support for pairing two residues
+  includes the evidence of every other sequence. It raised the AUC on BAliBASE
+  and lowered it on simulated data.
+- **Pair weights** (`weighted=True`). Each pair counts in proportion to the
+  product of its two sequences' position-based weights (Henikoff & Henikoff
+  1994), so a cluster of near-identical sequences does not dominate a column. It
+  made little difference.
+
+`consistency(aln, gaps=False)` gives the score of 0.5.16 and earlier.
 
 Because it is a mean of probabilities, whether it is calibrated can be tested:
 on data with a known alignment, residue pairs are binned by their posterior and
@@ -265,8 +285,12 @@ originally-asserted homologies that survive the ensemble. The replicates cycle
 through half, once and twice the estimated gap-open probability δ̂ (kept within
 [0.005, 0.2], the range δ̂ itself is held to), with the estimated gap-extension
 probability ε̂. Guide trees are perturbed by bootstrap-resampling the k-mer
-feature columns, with light jitter on near-ties. A low score marks a residue
-whose placement depends on a guide tree or gap setting that the data do not fix.
+feature columns, with light jitter on near-ties. Every other replicate aligns the
+sequences reversed and reverses the result — the heads-or-tails test of Landan &
+Graur (2007) — so that where several alignments are equally good the ensemble
+samples them, as GUIDANCE2 does (0.5.17). A low score marks a residue whose
+placement depends on a guide tree, a gap setting or an arbitrary choice between
+equally good alignments that the data do not settle.
 (Before 0.5.16 this was called the perturbation score, and it cycled through
 fixed gap-open probabilities, 0.01, 0.03 and 0.08, with ε = 0.5.)
 

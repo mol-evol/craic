@@ -20,6 +20,8 @@ what ``kind`` records:
 ``reliability``  needs the reliability report (match probability or stability),
                  which runs in the background
 ``agreement``    needs the multi-aligner comparison, also background
+``external``     a score from another program (TCS, ZORRO, GUIDANCE2), run in the
+                 background when it is installed
 ``truth``        needs a reference alignment to have been loaded
 ``none``         no overlay
 """
@@ -62,6 +64,9 @@ def build(conservation, trimming) -> List[Track]:
         Track("consistency", "Match probability", "reliability", field="col_consistency"),
         Track("perturbation", "Stability", "reliability", field="col_perturbation"),
         Track("agreement", "Aligner agreement", "agreement"),
+        Track("tcs", "TCS (T-Coffee)", "external"),
+        Track("zorro", "ZORRO", "external"),
+        Track("guidance", "GUIDANCE2", "external"),
         Track("gap", "Gap fraction (MSA_trimmer)", "score", trimming.gap_score),
         Track("similarity", "Similarity (trimAl)", "score", trimming.similarity_score),
         Track("gappyout", "trimAl gappyout", "mask", trimming.gappyout_mask),

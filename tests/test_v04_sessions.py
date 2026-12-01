@@ -537,7 +537,8 @@ def test_tracks_are_described_once_and_the_cheap_set_follows():
     assert labels[0] == "(none)"
     # the expensive ones are exactly the background analyses
     expensive = [t.key for t in defs if not t.cheap and t.kind != "none"]
-    assert set(expensive) == {"consistency", "perturbation", "agreement"}
+    assert set(expensive) == {"consistency", "perturbation", "agreement",
+                              "tcs", "zorro", "guidance"}
     assert track_mod.index_of(defs, "truth") == len(defs) - 1
 
 

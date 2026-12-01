@@ -36,7 +36,7 @@ produces a plausible-looking number that is wrong:
 from __future__ import annotations
 
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -85,6 +85,48 @@ def score_key(which: str) -> str:
 #: Sequence pairs the consistency score samples at most (all of them below).
 MAX_PAIRS = 300
 
+#: Memory (GB) the consistency transformation of the match probability may use;
+#: above it the untransformed pairwise posteriors are used instead.
+TRANSFORM_MEM_GB = 1.0
+
+
+def sequence_weights(rows: Sequence[str]) -> np.ndarray:
+    """Position-based sequence weights (Henikoff & Henikoff 1994), mean 1.
+
+    In each column every residue type present shares a weight of one equally
+    among the sequences that have it, so a sequence with many close relatives
+    collects little and an isolated one collects much. Weighting a residue
+    pair by the product of its sequences' weights keeps a cluster of nearly
+    identical sequences from dominating a column's score, as ZORRO's
+    tree-based weights do.
+    """
+    n = len(rows)
+    w = np.zeros(n)
+    for c in range(len(rows[0]) if rows else 0):
+        col = [r[c].upper() for r in rows]
+        counts = Counter(ch for ch in col if ch != "-")
+        if not counts:
+            continue
+        k = len(counts)
+        for i, ch in enumerate(col):
+            if ch != "-":
+                w[i] += 1.0 / (k * counts[ch])
+    total = w.sum()
+    return w * (n / total) if total > 0 else np.ones(n)
+
+
+def _transform_fits(aln: Alignment, mem_gb: float) -> bool:
+    """Whether the consistency transformation of ``aln``'s posteriors fits in
+    ``mem_gb``, dense or (with SciPy) sparse."""
+    seqs = [domain.ungap(r) for r in aln.rows]
+    n, maxlen = len(seqs), max(len(s) for s in seqs)
+    if n < 3 or min(len(s) for s in seqs) == 0:
+        return False
+    return (progressive._posterior_gb(n, maxlen) <= mem_gb
+            or (progressive.sparse_available()
+                and progressive._posterior_gb(n, maxlen, True) <= mem_gb))
+
+
 def consistency(
     aln: Alignment,
     model: Optional[accel.EmissionModel] = None,
@@ -94,8 +136,42 @@ def consistency(
     epsilon: Optional[float] = None,
     progress=None,
     cancelled=None,
+    weighted: bool = False,
+    transform: bool = False,
+    mem_gb: float = TRANSFORM_MEM_GB,
+    stats: Optional[Dict[str, object]] = None,
+    gaps: bool = True,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Return (col_score[length], cell_score[n, length] with nan at gaps).
+    """The match probability: (col_score[length], cell_score[n, length], nan at gaps).
+
+    A column's score is the mean, over the pairs of sequences it holds residues
+    for, of the posterior probability that what the column asserts about the
+    pair is true; a residue's, the same over its own pairs. By default
+    (``gaps``) that covers residues as well as residue pairs, as ZORRO does: two
+    residues in the column assert that they are homologous, with the pair-HMM
+    posterior that they are; a residue opposite a gap asserts that it has no
+    partner in the other sequence, with probability one minus its posteriors
+    summed over that sequence. A column that is right about the residues it
+    holds but leaves out one that belongs with them therefore scores lower.
+    With ``gaps=False`` only residue pairs count, as before 0.5.17.
+
+    Two further options, off by default because on the benchmark neither helped
+    on both real and simulated data, answer the objection that a sum of pairs
+    sees two sequences at a time:
+
+    * ``transform``: the posteriors are passed once through the ProbCons
+      consistency transformation, P'(x,y) = (1/n) sum_z P(x,z) P(z,y), so the
+      evidence for a pair comes from every sequence rather than from the two
+      alone. Every pair is then needed, so pairs are not sampled. If the
+      transformation would need more than ``mem_gb`` even held sparse, the
+      untransformed posteriors are used (and ``stats["transformed"]`` says so).
+    * ``weighted``: each pair counts in proportion to the product of its two
+      sequences' :func:`sequence_weights`, so near-identical sequences do not
+      dominate.
+
+    Without the transformation, at most ``max_pairs`` sequence pairs are
+    sampled. ``weighted=False, transform=False, gaps=False`` is the plain mean
+    pairwise posterior of 0.5.16 and earlier.
 
     ``model``, ``delta`` and ``epsilon`` default to the values estimated from
     ``aln`` itself rather than to library defaults; pass them explicitly only
@@ -115,42 +191,69 @@ def consistency(
     n = aln.n_seqs
     L = aln.length
     maps = [domain.residue_index(r) for r in aln.rows]
+    seqs = [domain.ungap(r) for r in aln.rows]
+    maxlen = max(len(s) for s in seqs)
+    all_pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
 
-    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
-    if len(pairs) > max_pairs:
+    sparse = progressive._posterior_gb(n, maxlen) > mem_gb
+    transform = transform and _transform_fits(aln, mem_gb)
+    if stats is not None:
+        stats["transformed"] = transform
+    pairs = all_pairs
+    if not transform and len(pairs) > max_pairs:
         rng = np.random.default_rng(seed)
         pairs = [pairs[k] for k in rng.choice(len(pairs), max_pairs, replace=False)]
 
-    # accumulate per-cell sums and counts
-    cell_sum = np.zeros((n, L))
-    cell_cnt = np.zeros((n, L))
-    col_sum = np.zeros(L)
-    col_cnt = np.zeros(L)
-
     def post(p):
-        return accel.posterior_matrix(aln.rows[p[0]], aln.rows[p[1]], model, delta, epsilon)
+        return accel.posterior_matrix(seqs[p[0]], seqs[p[1]], model, delta, epsilon)
 
-    ahead = accel.in_flight(max(len(domain.ungap(r)) for r in aln.rows))
-    for k, ((i, j), P) in enumerate(zip(pairs, accel.imap(post, pairs, cancelled, ahead)), 1):
-        if progress is not None:
+    ahead = accel.in_flight(maxlen)
+    posts = accel.imap(post, pairs, cancelled, ahead)
+    if transform:
+        raw = {}
+        for k, (p, P) in enumerate(zip(pairs, posts), 1):
+            raw[p] = P
+            if progress is not None:
+                progress(k, len(pairs))
+        P_all = progressive.consistency_transform(raw, n, 1, cancelled, sparse=sparse)
+        posts = (progressive._post(P_all, i, j) for i, j in pairs)
+
+    w = sequence_weights(aln.rows) if weighted else np.ones(n)
+    cell_sum = np.zeros((n, L))
+    cell_wt = np.zeros((n, L))
+    col_sum = np.zeros(L)
+    col_wt = np.zeros(L)
+    for k, ((i, j), P) in enumerate(zip(pairs, posts), 1):
+        if progress is not None and not transform:
             progress(k, len(pairs))
         if P.size == 0:
             continue
-        mi, mj = maps[i], maps[j]
-        for c in range(L):
-            ri, rj = mi[c], mj[c]
-            if ri < 0 or rj < 0:
-                continue
-            p = float(P[ri, rj])
-            col_sum[c] += p
-            col_cnt[c] += 1
-            cell_sum[i, c] += p
-            cell_cnt[i, c] += 1
-            cell_sum[j, c] += p
-            cell_cnt[j, c] += 1
+        mi, mj = np.asarray(maps[i]), np.asarray(maps[j])
+        wij = w[i] * w[j]
+        both = np.flatnonzero((mi >= 0) & (mj >= 0))
+        if both.size:
+            p = np.asarray(P[mi[both], mj[both]], dtype=float).ravel()
+            col_sum[both] += wij * p
+            col_wt[both] += wij
+            cell_sum[i, both] += wij * p
+            cell_wt[i, both] += wij
+            cell_sum[j, both] += wij * p
+            cell_wt[j, both] += wij
+        if gaps:
+            # a residue opposite a gap asserts it has no partner in the other
+            # sequence: P = 1 - (its posterior summed over that sequence)
+            for a, ma, mb, Pa in ((i, mi, mj, P), (j, mj, mi, P.T)):
+                only = np.flatnonzero((ma >= 0) & (mb < 0))
+                if only.size:
+                    unpaired = np.clip(1.0 - np.asarray(Pa.sum(axis=1)).ravel(), 0.0, 1.0)
+                    q = unpaired[ma[only]]
+                    col_sum[only] += wij * q
+                    col_wt[only] += wij
+                    cell_sum[a, only] += wij * q
+                    cell_wt[a, only] += wij
 
-    col = np.divide(col_sum, col_cnt, out=np.full(L, np.nan), where=col_cnt > 0)
-    cell = np.divide(cell_sum, cell_cnt, out=np.full((n, L), np.nan), where=cell_cnt > 0)
+    col = np.divide(col_sum, col_wt, out=np.full(L, np.nan), where=col_wt > 0)
+    cell = np.divide(cell_sum, cell_wt, out=np.full((n, L), np.nan), where=cell_wt > 0)
     return col, cell
 
 
@@ -179,13 +282,19 @@ def perturbation(
     stats: Optional[Dict[str, int]] = None,
     progress=None,
     cancelled=None,
+    hot: bool = True,
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Return (col_score[length], cell_score[n, length] with nan at gaps).
 
     Re-align the same sequences under ``n_replicates`` perturbed guide trees,
     cycling through the gap-open probabilities in ``deltas``, and, for each
     residue, score the fraction of its reference-asserted homologies that
-    survive across the ensemble. A residue with no asserted partners (a
+    survive across the ensemble. With ``hot`` (the default), every other
+    replicate aligns the sequences reversed and reverses the result, the
+    heads-or-tails test of Landan & Graur (2007): where several alignments are
+    equally good, the reversed alignment picks a different one, so the ensemble
+    samples co-optimal alignments as well as guide trees and gap settings, as
+    GUIDANCE2 does. A residue with no asserted partners (a
     singleton column) has no residue-pair evidence and is left nan rather than
     scored a free 1.0.
 
@@ -241,12 +350,17 @@ def perturbation(
     first_error: Optional[BaseException] = None
     for i in range(wanted):
         done[0] = i * per_rep                # a failed replicate still moves the bar on
+        tails = hot and i % 2 == 1
         try:
-            alts.append(progressive.align(
-                records, alphabet, model=model,
+            alt = progressive.align(
+                [(k, s[::-1]) for k, s in records] if tails else records,
+                alphabet, model=model,
                 delta=deltas[i % len(deltas)], epsilon=est_epsilon,
                 estimate=False, consistency_iters=0, guide_seed=seed + i + 1,
-                cancelled=cancelled, tick=tick))
+                cancelled=cancelled, tick=tick)
+            if tails:
+                alt = Alignment(list(alt.ids), [r[::-1] for r in alt.rows], alt.alphabet)
+            alts.append(alt)
         except accel.Cancelled:
             raise
         except Exception as exc:          # noqa: BLE001 - recorded, then re-raised if total

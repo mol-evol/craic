@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from .. import AUTHOR_URL, CITATION, WEBSITE, accel, editing, figures, io, session as session_mod
 from ..ambiguity import disagreement as disagree_mod
+from ..ambiguity import external as ext_mod
 from ..ambiguity import ensemble as ensemble_mod
 from ..ambiguity import posterior as post_mod
 from ..ambiguity import reliability as rel_mod
@@ -112,6 +113,7 @@ class CraicWindow(QMainWindow):
         self.doc = Document(self)
         self.reliability: Optional[rel_mod.Reliability] = None
         self.agreement: Optional[np.ndarray] = None
+        self.external: dict = {}                    # other programs' column scores, by key
         self._job: Optional[dict] = None            # the long analysis running, if any
         # (callback, needs stability) pairs waiting for the reliability report
         self._reliability_waiters: list = []
@@ -224,6 +226,13 @@ class CraicWindow(QMainWindow):
         unpin.triggered.connect(self._unpin_selected)
         unpin_all = QAction("Clear all pins", self); unpin_all.triggered.connect(self._clear_pins)
         ar = QAction("Realign around pinned columns…", self); ar.triggered.connect(self._anchored_realign)
+        rr = QAction("Realign selected sequences against the rest", self)
+        rr.setShortcut("Ctrl+Shift+R")
+        rr.setToolTip("Re-align the selected sequences' part of the selected columns "
+                      "(or of the whole alignment, if no columns are selected) against "
+                      "the other sequences, which keep their alignment. Drag across "
+                      "rows to select a block.")
+        rr.triggered.connect(self._realign_selected_rows)
         rm = QAction("Mask selected residues", self); rm.setShortcut("Ctrl+K")
         rm.setToolTip("Mark residues you judge misaligned. The column is kept; on "
                       "export they are written as missing data (N or X).")
@@ -241,12 +250,12 @@ class CraicWindow(QMainWindow):
         for a in (nl, nr, ig, dc):
             edit_align.addAction(a)
         edit_align.addSeparator()
-        for a in (pin, unpin, unpin_all, ar):
+        for a in (pin, unpin, unpin_all, ar, rr):
             edit_align.addAction(a)
         edit_align.addSeparator()
         for a in (rm, ru, rt, rc):
             edit_align.addAction(a)
-        self._edit_actions = [undo, redo, nl, nr, ig, dc, pin, unpin, unpin_all, ar,
+        self._edit_actions = [undo, redo, nl, nr, ig, dc, pin, unpin, unpin_all, ar, rr,
                               rm, ru, rt, rc]
         cmp = QAction("Compare with alignment…", self)
         cmp.triggered.connect(self._compare_alignment)
@@ -1168,6 +1177,7 @@ class CraicWindow(QMainWindow):
         self._stop_job()                   # an analysis of the old alignment is no use now
         self.reliability = None
         self.agreement = None
+        self.external = {}
         self._reliability_waiters = []
         self._perturbation_skipped = False
         self._consistency_secs = None
@@ -2304,6 +2314,32 @@ class CraicWindow(QMainWindow):
         self._apply_edit(rel_mod.with_residue_mask(self.aln, {}), f"cleared {n} residue mask(s)")
         self.sel_lbl.setText("residue masks cleared")
 
+    def _realign_selected_rows(self):
+        """Re-align the selected sequences within the selected columns against
+        the others (editing.realign_rows)."""
+        if not self.aln:
+            return
+        rows = self.canvas.selected_rows()
+        if not rows or len(rows) == self.aln.n_seqs:
+            QMessageBox.information(
+                self, "Realign selected sequences",
+                "Select the sequences to move first, leaving at least one in place: "
+                "click their names (Cmd/Ctrl-click or Shift-click for several), or "
+                "drag across the rows and columns of a block.")
+            return
+        c0, c1 = self.canvas.selection_nt() or (0, self.aln.length)
+        try:
+            new = editing.realign_rows(self.aln, rows, c0, c1)
+        except Exception as exc:
+            QMessageBox.critical(self, "Realign failed", str(exc)[:400])
+            return
+        if new is None:
+            self.sel_lbl.setText("nothing to realign: the selected sequences, or the "
+                                 "others, have no residues in those columns")
+            return
+        self._apply_edit(new, f"realigned {len(rows)} sequence(s) in columns "
+                              f"{c0 + 1}–{c1} against the rest")
+
     def _anchored_realign(self):
         if not self.aln:
             return
@@ -2350,6 +2386,30 @@ class CraicWindow(QMainWindow):
         self._start_job("agreement", "Aligner agreement: re-aligning with each engine", work,
                         done, on_cancel=lambda: self._reset_overlay("agreement"))
 
+    def _run_external(self, track):
+        """Score the alignment with another program (TCS, ZORRO, GUIDANCE2) in
+        the background, and overlay its column scores."""
+        scorer = ext_mod.SCORERS[track.key]
+        why = scorer.missing()
+        if why:
+            self._on_track_error(why + " See the documentation's Installation page.")
+            return
+        if self._busy_elsewhere("external"):
+            self._reset_overlay("external")
+            return
+        aln = self.aln
+
+        def work(report, cancelled):
+            return scorer.score(aln, cancelled=cancelled)
+
+        def done(scores, _secs):
+            self.external[track.key] = scores
+            if _TRACK_DEFS[self.track_combo.currentIndex()] is track:
+                self._show_track(scores, track.label)
+
+        self._start_job("external", f"{track.label}: scoring the alignment", work, done,
+                        on_cancel=lambda: self._reset_overlay("external"))
+
     # ------------------------------------------------------------------ #
     def _on_track(self, *_):
         """The single control for the column overlay.
@@ -2379,6 +2439,11 @@ class CraicWindow(QMainWindow):
                 self._show_track(self.agreement, track.label)
             else:
                 self._run_agreement()
+        elif track.kind == "external":
+            if track.key in self.external:
+                self._show_track(self.external[track.key], track.label)
+            else:
+                self._run_external(track)
         elif track.kind == "truth":
             if self.truth is None:
                 self._on_track_error(self._no_truth_message())

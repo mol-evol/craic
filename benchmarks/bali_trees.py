@@ -16,8 +16,11 @@ consistency score at the default threshold of 0.5, as in the benchmark:
 columns below 0.5 removed; the lowest-scoring residues, as many as the column
 mask removed, written as missing data; every residue below 0.5; and, as
 controls, trimAl gappyout (a rule-based column filter) and random columns /
-random residues matched in number (mean of three draws). Trees: IQ-TREE 2 on
-the PATH, LG+G4, --fast. Distances are normalised Robinson-Foulds.
+random residues matched in number (mean of three draws). Trees: IQ-TREE 2 or 3
+on the PATH (``iqtree2``, else ``iqtree3``), LG+G4, --fast. Distances are the
+normalised Robinson-Foulds distance (``rf_*``) and the matching split distance
+of Lin, Rajan & Moret (2012) (``msd_*``), which charges a split wrong by one
+leaf 1 rather than RF's all-or-nothing 2.
 
     python benchmarks/bali_trees.py BALIBASE_DIR mafft   --out bali_trees_mafft.csv
     python benchmarks/bali_trees.py BALIBASE_DIR builtin --out bali_trees_builtin.csv
@@ -30,6 +33,7 @@ import argparse
 import csv
 import glob
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -46,6 +50,7 @@ MAX_MEM_GB = 3.0        # families above this posterior-memory proxy are skipped
 THRESHOLD = 0.5
 N_RANDOM = 3
 MIN_COLS = 10           # fewer columns than this left: no tree
+IQTREE = shutil.which("iqtree2") or shutil.which("iqtree3") or "iqtree2"
 
 
 def ml_bips(names, rows):
@@ -57,7 +62,7 @@ def ml_bips(names, rows):
             for i, r in enumerate(rows):
                 fh.write(f">s{i}\n{r}\n")                 # safe names; mapped back below
         try:
-            subprocess.run(["iqtree2", "-s", fa, "-st", "AA", "-m", "LG+G4", "--fast",
+            subprocess.run([IQTREE, "-s", fa, "-st", "AA", "-m", "LG+G4", "--fast",
                             "-T", "1", "--seed", "1", "-quiet", "-redo"], check=True,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
@@ -106,10 +111,15 @@ def one(path, eng, aln_dir):
     cells = rep.cell_consistency
     n_res = sum(ch != "-" for r in aln.rows for ch in r)
 
+    n = len(names)
+
     def rf_pair(bips):
+        """(RF to the reference tree, RF to the unmasked tree, MSD to each)."""
         if bips is None or t_ref is None or t_full is None:
-            return "", ""
-        return round(M.rf_distance(t_ref, bips), 4), round(M.rf_distance(t_full, bips), 4)
+            return "", "", "", ""
+        return (round(M.rf_distance(t_ref, bips), 4), round(M.rf_distance(t_full, bips), 4),
+                M.matching_split_distance(t_ref, bips, n),
+                M.matching_split_distance(t_full, bips, n))
 
     def col_tree(keep):
         if keep.sum() < MIN_COLS:
@@ -124,45 +134,55 @@ def one(path, eng, aln_dir):
 
     out = dict(family=base, set=os.path.basename(os.path.dirname(path)),
                aligner=eng.key, n_seqs=aln.n_seqs, n_cols=aln.length, n_res=n_res,
-               rf_full_ref=round(M.rf_distance(t_ref, t_full), 4) if t_ref and t_full else "")
+               rf_full_ref=round(M.rf_distance(t_ref, t_full), 4) if t_ref and t_full else "",
+               msd_full_ref=M.matching_split_distance(t_ref, t_full, n) if t_ref and t_full else "")
 
     keep = rep.keep_mask(THRESHOLD, which="consistency")
     n_col_res = removed(keep)
     out["cols_removed"] = int((~keep).sum())
     out["res_removed_colmask"] = n_col_res
-    out["rf_col_ref"], out["rf_col_full"] = rf_pair(col_tree(keep))
+    (out["rf_col_ref"], out["rf_col_full"],
+     out["msd_col_ref"], out["msd_col_full"]) = rf_pair(col_tree(keep))
 
-    out["rf_resm_ref"], out["rf_resm_full"] = rf_pair(res_tree(M.lowest_residues(aln, cells, n_col_res)))
+    (out["rf_resm_ref"], out["rf_resm_full"],
+     out["msd_resm_ref"], out["msd_resm_full"]) = rf_pair(
+        res_tree(M.lowest_residues(aln, cells, n_col_res)))
     below = rel_mod.residues_below(aln, cells, THRESHOLD)
     out["res_below"] = rel_mod.mask_size(below)
-    out["rf_resb_ref"], out["rf_resb_full"] = rf_pair(res_tree(below))
+    (out["rf_resb_ref"], out["rf_resb_full"],
+     out["msd_resb_ref"], out["msd_resb_full"]) = rf_pair(res_tree(below))
 
     gk = trimming.gappyout_mask(aln)
     out["gappy_cols_removed"] = int((~gk).sum())
-    out["rf_gappy_ref"], out["rf_gappy_full"] = rf_pair(col_tree(gk))
+    (out["rf_gappy_ref"], out["rf_gappy_full"],
+     out["msd_gappy_ref"], out["msd_gappy_full"]) = rf_pair(col_tree(gk))
 
     rng = np.random.default_rng(0)
-    rc_ref, rc_full, rr_ref, rr_full = [], [], [], []
+    rcol, rres = [], []
     for _ in range(N_RANDOM):
         rk = np.ones(aln.length, bool)
         rk[rng.choice(aln.length, int((~keep).sum()), replace=False)] = False
-        a, b = rf_pair(col_tree(rk))
-        if a != "":
-            rc_ref.append(a); rc_full.append(b)
-        a, b = rf_pair(res_tree(M.random_residues(aln, n_col_res, rng)))
-        if a != "":
-            rr_ref.append(a); rr_full.append(b)
-    mean = lambda v: round(float(np.mean(v)), 4) if v else ""  # noqa: E731
-    out.update(rf_rcol_ref=mean(rc_ref), rf_rcol_full=mean(rc_full),
-               rf_rres_ref=mean(rr_ref), rf_rres_full=mean(rr_full))
+        d = rf_pair(col_tree(rk))
+        if d[0] != "":
+            rcol.append(d)
+        d = rf_pair(res_tree(M.random_residues(aln, n_col_res, rng)))
+        if d[0] != "":
+            rres.append(d)
+
+    def mean(draws, k):
+        return round(float(np.mean([d[k] for d in draws])), 4) if draws else ""
+
+    for name, draws in (("rcol", rcol), ("rres", rres)):
+        out.update({f"rf_{name}_ref": mean(draws, 0), f"rf_{name}_full": mean(draws, 1),
+                    f"msd_{name}_ref": mean(draws, 2), f"msd_{name}_full": mean(draws, 3)})
     return out
 
 
 FIELDS = ["family", "set", "aligner", "n_seqs", "n_cols", "n_res", "rf_full_ref",
-          "cols_removed", "res_removed_colmask", "rf_col_ref", "rf_col_full",
-          "rf_resm_ref", "rf_resm_full", "res_below", "rf_resb_ref", "rf_resb_full",
-          "gappy_cols_removed", "rf_gappy_ref", "rf_gappy_full",
-          "rf_rcol_ref", "rf_rcol_full", "rf_rres_ref", "rf_rres_full"]
+          "msd_full_ref", "cols_removed", "res_removed_colmask", "res_below",
+          "gappy_cols_removed"] + [
+    f"{metric}_{mask}_{to}" for mask in ("col", "resm", "resb", "gappy", "rcol", "rres")
+    for metric in ("rf", "msd") for to in ("ref", "full")]
 
 
 def main():

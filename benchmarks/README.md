@@ -181,6 +181,75 @@ python benchmarks/bali_trees.py path/to/bb3_release builtin --out bali_trees_bui
 It resumes if stopped. The columns are described in
 [results/README.md](results/README.md).
 
+## Five reliability scores on the same alignments (`compare_scores.py`)
+
+The paper's Table 1 asks how CRAIC's two scores compare with the published
+column-reliability methods. `compare_scores.py` aligns each dataset once with
+MAFFT (`--auto`) and scores every column of that one alignment with all five:
+
+| method | what it is | how it is run |
+|---|---|---|
+| match probability | CRAIC: mean pair-HMM posterior of the column's residue pairs | `reliability.consistency` |
+| stability | CRAIC: share of a residue's column partners kept across 16 re-alignments | `reliability.perturbation` |
+| TCS | T-Coffee's transitive consistency score (Chang et al. 2014) | `t_coffee -evaluate -output score_ascii` |
+| ZORRO | pair-HMM column confidence (Wu et al. 2012) | `zorro`, all pairs, weighted |
+| GUIDANCE2 | residue-pair column score over 100 MAFFT bootstraps (Sela et al. 2015) | `guidance.pl --msaFile … --msaProgram MAFFT` |
+
+A column is correct when it reproduces one reference column exactly
+(`craic.evaluate.col_exact`): every residue the reference puts there, and none
+it does not. On BAliBASE only columns with at least one residue from a core
+block count (BAliBASE marks them in each XML's `coreblock` column score);
+simulated alignments are known everywhere. The AUCs are computed over the
+eligible columns with at least two residues that every method scored, so all
+five are judged on the same columns. Single-residue columns assert no homology
+and no method scores them; the summary reports how many there are and how many
+are wrong.
+
+```bash
+python benchmarks/compare_scores.py balibase 'bb3_release/RV11/*.xml' 'bb3_release/RV12/*.xml' \
+    --out scores_balibase.csv --guidance /path/to/guidance.v2.02/www/Guidance/guidance.pl
+python benchmarks/compare_scores.py alisim --seqtype aa  --out scores_alisim_aa.csv  --guidance …
+python benchmarks/compare_scores.py alisim --seqtype nuc --out scores_alisim_nuc.csv --guidance …
+python benchmarks/compare_scores.py summary scores_*.csv            # Table 1
+python benchmarks/compare_scores.py summary scores_alisim_*.csv --by condition
+```
+
+The simulations use AliSim (IQ-TREE 3, `iqtree3` on the `PATH`): 16 sequences
+on random Yule trees, root length 300, LG+G4 for protein and HKY+G4 for DNA,
+over mean branch lengths 0.05, 0.1 and 0.2, indel rates 0.03 and 0.1 (relative
+to substitution) and two indel-length distributions — geometric with mean 2,
+and a power law with exponent 1.7 up to 50 — with ten replicates of each.
+
+Each run writes one row per column, and one row per dataset (size, SP, TC and
+seconds per method) to `<out>_datasets.csv`, and resumes where it stopped. The
+summary gives, per set, the AUC of each method with a 95% interval from
+resampling datasets, the calibration of the match probability (columns binned
+by their match probability, against the fraction of their residue pairs truly
+homologous, weighted by pairs), and the mean run time of each method.
+
+The `match` and `stability` columns are CRAIC's scores as first submitted. The
+scores as revised after review are added afterwards, from the saved alignments,
+by `rescore` — only CRAIC's columns are recomputed, on exactly the alignments the
+other methods scored:
+
+```bash
+python benchmarks/compare_scores.py rescore scores_balibase.csv --work compare_work
+```
+
+It writes `<out>_extra.csv`, which `summary` joins on: `match_w` (pair weights
+only), `match_t` (consistency-transformed posteriors only), `match_wt` (both, the
+program's default) and `stability_hot` (with heads-or-tails replicates, the
+default), and `<out>_extra_datasets.csv` with their run times and whether the
+transformation fitted in memory.
+
+GUIDANCE2 v2.02 needs one fix to score a nucleotide alignment it is given: it
+lower-cases a user-supplied MAFFT nucleotide alignment (line 481 of
+`guidance.pl`) but upper-cases its own bootstrap MAFFT alignments, so its
+`msa_set_score` step rejects every nucleotide run with "Sequence mismatch". The
+results here use a copy with that one call changed to `convert_fs_to_upper_case`.
+GUIDANCE2 also needs BioPerl's `Bio::Perl`, which now ships separately as
+`Bio-Procedural` on CPAN.
+
 ## Output
 
 A CSV with one row per run and a printed summary of means per aligner. Columns:

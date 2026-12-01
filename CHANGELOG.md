@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.5.17 — the five-method benchmark, and block editing
+
+**A column is correct only if it is exactly right.** The benchmark's AUC
+counted a column as correct when every residue pair in it was, which passed a
+column that left out residues the reference puts there. `craic.evaluate.col_exact`
+now requires a column to hold one reference column's residues exactly, and
+`col_in_core` restricts BAliBASE scoring to columns touching a core block.
+BAliBASE's XML references mark their core blocks in a "coreblock" column score,
+which the harness ignored, so its BAliBASE AUCs and SP/TC were computed over
+all columns; it now reads them.
+
+**Five reliability scores on the same alignments.** The new
+`benchmarks/compare_scores.py` aligns each dataset once with MAFFT and scores
+every column with the match probability, stability, TCS, ZORRO and GUIDANCE2,
+on BAliBASE RV11 and RV12 and on protein and DNA simulated with AliSim over a
+grid of divergence, indel rate and indel-length distribution. All five are
+judged on the same columns.
+
+**The match probability scores gaps too.** A residue opposite a gap asserts
+that it has no partner in the other sequence, and the match probability now
+counts that assertion, with probability one minus the residue's posteriors over
+that sequence, as ZORRO does. A column that is right about the residues it holds
+but leaves out one that belongs with them scores lower. Two other changes
+suggested in review — the ProbCons consistency transformation of the posteriors,
+and sequence weights — are available as options (`transform=True`,
+`weighted=True`) but are not the default: on the benchmark the transformation
+helped on BAliBASE and hurt on simulated data, and the weights made little
+difference. `consistency(aln, gaps=False)` gives the earlier score.
+
+**Stability samples equally good alignments too.** Every other replicate in the
+ensemble aligns the sequences reversed (heads-or-tails), as GUIDANCE2 does.
+
+**TCS, ZORRO and GUIDANCE2 as tracks.** When installed, each is offered in the
+Track list and run in the background on the alignment on screen
+(`craic.ambiguity.external`). The benchmark uses the same wrappers.
+
+**Drag across rows to select a block.** A drag that crosses rows selects those
+sequences as well as the columns, outlined in amber.
+
+**Realign selected sequences against the rest.** Edit ▸ Edit alignment ▸
+Realign selected sequences against the rest (Ctrl/⌘+Shift+R) re-aligns the
+selected sequences within the selected columns against the other sequences,
+which keep their alignment. Before, the sandbox could only re-align a block for
+every sequence at once. 309 tests pass.
+
 ## 0.5.16 — two scores, not one
 
 **The averaged score is gone.** The interface's default "Reliability" was the

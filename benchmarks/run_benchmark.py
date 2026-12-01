@@ -57,6 +57,7 @@ from craic.domain import Alphabet, Alignment                       # noqa: E402
 from craic.ambiguity import reliability as rel_mod                 # noqa: E402
 from craic.ambiguity import trimming                               # noqa: E402
 from craic import engines, io                                      # noqa: E402
+from craic import evaluate as accuracy                             # noqa: E402
 from craic import __version__ as craic_version                     # noqa: E402
 
 
@@ -177,7 +178,10 @@ def _read_balibase_xml(path: str):
     """BAliBASE .xml -> (names, gapped rows, core mask or None).
 
     The reference alignment lives in the <seq-data> of each <sequence>
-    (BAliBASE ships no .msf in recent releases).
+    (BAliBASE ships no .msf in recent releases). The core blocks are the
+    columns its "coreblock" column score marks 1 (0 is outside the core, -1
+    the unaligned ends); the sequence data carry no case convention, so before
+    0.5.16 XML references were scored over all columns.
     """
     import xml.etree.ElementTree as ET
     try:
@@ -192,7 +196,13 @@ def _read_balibase_xml(path: str):
             names.append(nm)
             raw.append(data)
     if len(raw) >= 3 and len(set(len(r) for r in raw)) == 1:
-        return names, [r.upper() for r in raw], _core_mask(raw)
+        core = _core_mask(raw)
+        for cs in root.findall(".//column-score"):
+            values = (cs.findtext("colsco-data") or "").split()
+            if (cs.findtext("colsco-name") or "").strip() == "coreblock" \
+                    and len(values) == len(raw[0]):
+                core = np.array([v == "1" for v in values], dtype=bool)
+        return names, [r.upper() for r in raw], core
     return None
 
 
@@ -229,13 +239,23 @@ def evaluate(true_rows, names, true_tree, aln: Alignment, threshold: float,
     rep = rel_mod.analyse(aln, do_perturbation=do_perturbation)
     rel = rep.col_consistency                    # masking thresholds the match probability
     frac = M.col_correct_fraction(inf_rows, true_rows)
+    # The AUC asks whether a score finds the columns that are exactly right
+    # (craic.evaluate.col_exact), over the columns that hold at least two
+    # residues and, where the reference has core blocks, touch one. Before
+    # 0.5.16 a column counted as right when all its pairs were, which passed
+    # columns missing residues the reference puts there, and core blocks were
+    # ignored for BAliBASE's XML references.
+    grid = accuracy.true_column_grid(inf_rows, true_rows)
+    exact = accuracy.col_exact(inf_rows, true_rows, grid)
+    eligible = (grid >= 0).sum(axis=0) >= 2
+    if core is not None:
+        eligible &= accuracy.col_in_core(grid, core)
 
     def score_auc(score):
-        ok = ~np.isnan(score) & ~np.isnan(frac)
-        return M.auc(score[ok], frac[ok] >= 0.999) if ok.sum() > 3 else float("nan")
+        ok = eligible & ~np.isnan(score)
+        return M.auc(score[ok], exact[ok]) if ok.sum() > 3 else float("nan")
 
-    ok = ~np.isnan(rel) & ~np.isnan(frac)
-    positive = frac[ok] >= 0.999
+    positive = exact[eligible & ~np.isnan(rel)]
     a = score_auc(rel)
     stab = score_auc(rep.col_perturbation) if do_perturbation else float("nan")
     # The random-mask null and a gap-score control at matched column count: the

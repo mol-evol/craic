@@ -1060,3 +1060,34 @@ def test_truth_mode_survives_aligning_simulated_dna_as_protein():
     assert not [w for w in warned if "changed the sequences" in w[1]]
     win.track_combo.setCurrentIndex(_TRUTH_TRACK)
     assert win.canvas._score_label == "Reference correctness"
+
+
+def test_a_column_is_exactly_right_only_if_it_holds_its_whole_reference_column():
+    from craic.evaluate import col_correct_fraction, col_exact
+
+    truth = ["AC-G", "AC-G", "A-TG"]
+    # column 1 holds both reference C's: right; column 2 is the T alone, as in
+    # the reference: right
+    assert col_exact(["AC-G", "AC-G", "A-TG"], truth).tolist() == [True, True, True, True]
+    # the two C's split into separate columns: each is a single residue whose
+    # reference column has two, so both are wrong, though neither asserts a pair
+    split = ["AC--G", "A-C-G", "A--TG"]
+    assert col_exact(split, truth).tolist() == [True, False, False, True, True]
+    assert np.isnan(col_correct_fraction(split, truth)[1:3]).all()
+    # a column that is right as far as it goes but leaves out a partner: the
+    # lenient score calls it fully correct, the strict one does not
+    partial = ["ACG-", "AC-G", "A-TG"]                   # one G slid into the T's column
+    lenient = col_correct_fraction(partial, truth)
+    exact = col_exact(partial, truth)
+    assert exact.tolist() == [True, True, False, False]
+    assert lenient[3] == 1.0 and not exact[3]            # G pair right, third G missing
+
+
+def test_a_column_is_in_the_core_if_any_of_its_residues_is():
+    from craic.evaluate import col_in_core, true_column_grid
+
+    truth = ["AC-G", "AC-G", "A-TG"]
+    core = np.array([True, False, False, True])      # reference columns 0 and 3
+    inferred = ["ACG-", "AC-G", "A-TG"]              # col 2 mixes a core G with the T
+    grid = true_column_grid(inferred, truth)
+    assert col_in_core(grid, core).tolist() == [True, False, True, True]

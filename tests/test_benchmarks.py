@@ -299,3 +299,73 @@ def test_resuming_an_old_results_file_rewrites_it_under_the_current_header(tmp_p
     RB.main()
     rows = list(csv.DictReader(open(out)))
     assert rows[0]["sp"] == "0.5" and "rf_resid_matched" in rows[0]
+
+
+# --------------------------------------------------------------------------- #
+# compare_scores: the five-method comparison (0.5.16)
+# --------------------------------------------------------------------------- #
+
+def test_a_random_tree_has_every_tip_once():
+    import re
+
+    import compare_scores as C
+    tree = C.yule_tree(16, 0.1, np.random.default_rng(3))
+    tips = re.findall(r"t\d+", tree)
+    assert sorted(tips) == sorted(f"t{i}" for i in range(16))
+    assert tree.endswith(";") and tree.count("(") == tree.count(")") == 15
+
+
+def test_tcs_and_zorro_output_is_read_column_by_column(tmp_path, monkeypatch):
+    from craic.ambiguity import external as C
+
+    def fake_run(cmd, cwd, timeout, stdout=None, check=True, cancelled=None):
+        if cmd[0] == "t_coffee":
+            out = cmd[cmd.index("-outfile") + 1]
+            with open(out, "w") as fh:
+                fh.write("SCORE=50\nseq0000   :  60\ncons     :  55\n\n"
+                         "seq0000   9-3\nseq0001   90-\ncons      903\n\n"
+                         "seq0000   4\nseq0001   4\ncons      4\n")
+        else:
+            stdout.write("10.0\n0.0\n5.0\n2.5\n")
+
+    monkeypatch.setattr(C, "_run", fake_run)
+    aln = tmp_path / "a.fa"
+    aln.write_text(">seq0000\nAC-G\n")
+    assert np.allclose(C.tcs(str(aln), str(tmp_path), 4, 10), [1.0, 0.0, 1 / 3, 4 / 9])
+    assert np.allclose(C.zorro(str(aln), str(tmp_path), 4, 10), [1.0, 0.0, 0.5, 0.25])
+    with pytest.raises(RuntimeError):
+        C.tcs("a.fa", str(tmp_path), 5, 10)           # a column short: refused
+
+
+def test_guidance_scores_land_on_their_columns(tmp_path, monkeypatch):
+    from craic.ambiguity import external as C
+
+    def fake_run(cmd, cwd, timeout, stdout=None, check=True, cancelled=None):
+        out = cmd[cmd.index("--outDir") + 1]
+        os.makedirs(out)
+        with open(os.path.join(out, "MSA.MAFFT.Guidance2_res_pair_col.scr"), "w") as fh:
+            fh.write("#COL_NUMBER  #RES_PAIR_COLUMN_SCORE\n     1  0.9\n     3  0.2\n#END\n")
+        with open(os.path.join(out, "UserMSA.FIXED"), "w") as fh:
+            fh.write(">1\nAC-\n>2\nA-G\n")
+
+    monkeypatch.setattr(C, "_run", fake_run)
+    got = C.guidance("/x/guidance.pl", "s.fa", "a.fa", str(tmp_path), "aa", 3, 1, 100, 10)
+    assert np.allclose(got, [0.9, np.nan, 0.2], equal_nan=True)   # column 2: one residue
+
+
+def test_matching_split_distance_charges_leaves_moved_not_whole_splits():
+    leaves = frozenset("abcdefgh")
+
+    def tree(*sides):                                   # sides written without "a"
+        return {frozenset(s) for s in sides}
+
+    t = tree("bc", "bcd", "fg", "fgh", "efgh")
+    assert M.matching_split_distance(t, t, 8) == 0.0
+    # a split wrong by one leaf: RF counts two whole splits, the matching one leaf
+    u = tree("bc", "bcde", "fg", "fgh", "efgh")
+    assert M.rf_distance(t, u, normalized=False) == 2.0
+    assert M.matching_split_distance(t, u, len(leaves)) == 1.0
+    # a split against its near-complement: bcdefg|ah vs h|abcdefg differ by one leaf, a
+    assert M.matching_split_distance(tree("bcdefg"), tree("h"), 8) == 1.0
+    # TreeDist's MatchingSplitDistance gives 4 for ((a,b),(c,d),(e,f)) vs ((a,c),(b,d),(e,f))
+    assert M.matching_split_distance(tree("cdef", "cd", "ef"), tree("bdef", "bd", "ef"), 6) == 4.0

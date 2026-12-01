@@ -70,6 +70,9 @@ class AlignmentCanvas(QAbstractScrollArea):
         self.read_only = False
         self._slide = False          # mouse-drag sliding the selected sequences
         self._slide_col = 0          # last column the slide-drag has reached
+        # A drag that crosses rows selects a block: those rows x those columns.
+        self._drag_row: Optional[int] = None
+        self._block = False
         # Auto-scroll while drag-selecting past the viewport edge.
         self._drag_x = 0
         self._autoscroll_dir = 0
@@ -575,6 +578,12 @@ class AlignmentCanvas(QAbstractScrollArea):
             p.fillRect(sx, oy, sw, grid_bottom - oy, QColor(120, 170, 255, 45))
             p.setPen(QColor(120, 170, 255, 200))
             p.drawRect(sx, oy, sw - 1, grid_bottom - oy - 1)
+            # a block: outline the selected rows' part of the column range
+            rows = sorted(self._sel_rows)
+            if rows and rows == list(range(rows[0], rows[-1] + 1)):
+                by = oy + rows[0] * self.cell_h - voff
+                p.setPen(QColor(255, 170, 0, 230))
+                p.drawRect(sx, by, sw - 1, len(rows) * self.cell_h - 1)
         p.restore()
 
         # ---- consensus band ----
@@ -894,6 +903,19 @@ class AlignmentCanvas(QAbstractScrollArea):
         else:
             self._slide = False
             self._anchor = c
+            self._drag_row = r
+            self._block = False
+
+    def _extend_to_y(self, y: int) -> None:
+        """Once a drag leaves the row it started on, select the rows it spans."""
+        r = self._row_at(y)
+        if r is None or self._drag_row is None or (r == self._drag_row and not self._block):
+            return
+        self._block = True
+        self._moved = True
+        lo, hi = sorted((self._drag_row, r))
+        self._sel_rows = set(range(lo, hi + 1))
+        self.viewport().update()
 
     def mouseMoveEvent(self, e):
         x = int(e.position().x())
@@ -922,6 +944,7 @@ class AlignmentCanvas(QAbstractScrollArea):
             return
         self._drag_x = x
         self._extend_to_x(x)
+        self._extend_to_y(int(e.position().y()))
         self._update_autoscroll(x)
 
     def mouseReleaseEvent(self, e):
@@ -930,7 +953,10 @@ class AlignmentCanvas(QAbstractScrollArea):
         sliding = self._slide
         self._slide = False
         self._anchor = None
+        self._drag_row = None
         if self._moved:
+            if self._block:
+                self.set_selected_rows(self._sel_rows)
             if not sliding:
                 nt = self.selection_nt()
                 if nt:

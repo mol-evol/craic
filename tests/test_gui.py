@@ -1149,3 +1149,67 @@ def test_progress_dialog_says_how_long_is_left():
     dlg.update_progress(25, 100)
     assert "About 3 min left" in dlg.labelText()
     assert dlg.value() == 250
+
+
+def test_dragging_across_rows_selects_a_block_that_can_be_realigned():
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtCore import Qt, QEvent, QPointF
+    _app()
+    win = CraicWindow(); win.resize(1000, 400)
+    rows = ["MKVLAAGIVGLLLAQ--", "MKVLAAGIVGLLLAQ--", "MKVIAAGLVGLLLAQ--",
+            "--MKVLAAGIVGLLLAQ", "--MKVLAAGIVGLLLAQ"]
+    win._set_alignment(Alignment(list("abcde"), rows, Alphabet.PROTEIN))
+    cv = win.canvas
+    cv.viewport().resize(800, 340)
+    ox, oy = cv._grid_origin(); cw = cv._col_w(); ch = cv.cell_h
+
+    def ev(kind, r, c, btn=Qt.LeftButton):
+        return QMouseEvent(kind, QPointF(ox + c * cw + 3, oy + r * ch + 3), btn,
+                           Qt.LeftButton, Qt.NoModifier)
+
+    # a drag along one row still selects columns only
+    cv.mousePressEvent(ev(QEvent.MouseButtonPress, 0, 2))
+    cv.mouseMoveEvent(ev(QEvent.MouseMove, 0, 5, Qt.NoButton))
+    cv.mouseReleaseEvent(ev(QEvent.MouseButtonRelease, 0, 5, Qt.NoButton))
+    assert cv.selection_nt() == (2, 6) and not cv._sel_rows     # no rows chosen
+    # a drag across rows selects those rows as well: a block
+    cv.mousePressEvent(ev(QEvent.MouseButtonPress, 3, 0))
+    cv.mouseMoveEvent(ev(QEvent.MouseMove, 4, 16, Qt.NoButton))
+    cv.mouseReleaseEvent(ev(QEvent.MouseButtonRelease, 4, 16, Qt.NoButton))
+    assert cv.selection_nt() == (0, 17) and cv.selected_rows() == {3, 4}
+    cv.grab()                                                   # the outline draws
+
+    before = list(win.aln.rows)
+    win._realign_selected_rows()
+    assert [r.rstrip("-") for r in win.aln.rows] == ["MKVLAAGIVGLLLAQ"] * 2 + [
+        "MKVIAAGLVGLLLAQ"] + ["MKVLAAGIVGLLLAQ"] * 2
+    win._undo()
+    assert list(win.aln.rows) == before
+
+
+def test_other_programs_scores_are_tracks(monkeypatch):
+    from craic.ambiguity import external
+    _app()
+    win = _three_seq_window()
+    calls = []
+
+    def fake_score(self, aln, threads=None, timeout=None, cancelled=None):
+        calls.append(self.key)
+        return np.linspace(0, 1, aln.length)
+
+    monkeypatch.setattr(external.Scorer, "missing", lambda self: None)
+    monkeypatch.setattr(external.Scorer, "score", fake_score)
+    win.track_combo.setCurrentText("ZORRO")
+    assert _pump_until(lambda: win._job is None and "zorro" in win.external, 30)
+    assert win.canvas._score_label == "ZORRO"
+    win.track_combo.setCurrentText("(none)")
+    win.track_combo.setCurrentText("ZORRO")           # cached: not run again
+    assert calls == ["zorro"] and win.canvas._score_label == "ZORRO"
+
+    # a program that is not installed says what is needed, and leaves no track
+    monkeypatch.setattr(external.Scorer, "missing", lambda self: "TCS needs T-Coffee.")
+    shown = []
+    monkeypatch.setattr("craic.gui.app.QMessageBox.critical",
+                        lambda *a, **k: shown.append(a[2]))
+    win.track_combo.setCurrentText("TCS (T-Coffee)")
+    assert shown and "T-Coffee" in shown[0] and win.track_combo.currentIndex() == 0
