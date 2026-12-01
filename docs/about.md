@@ -12,19 +12,21 @@ More of his software and research is at **<https://mol-evol.github.io/>**.
 
 If you use CRAIC in your research, please cite:
 
-> McInerney J. 2026. CRAIC: interactive interrogation of multiple sequence alignment
-> uncertainty. bioRxiv preprint (link to follow).
+> McInerney JO. 2026. CRAIC: interactive interrogation of multiple sequence alignment
+> uncertainty. bioRxiv 2026.10.01.756022.
+> doi: https://doi.org/10.64898/2026.10.01.756022
 
 The paper is under review. This page will give the journal citation once it is
 published; until then, please cite the preprint.
 
 ```bibtex
 @article{mcinerney2026craic,
-  author  = {McInerney, James},
+  author  = {McInerney, James O.},
   title   = {{CRAIC}: interactive interrogation of multiple sequence alignment uncertainty},
   journal = {bioRxiv},
   year    = {2026},
-  note    = {Preprint; link to follow}
+  doi     = {10.64898/2026.10.01.756022},
+  note    = {Preprint}
 }
 ```
 

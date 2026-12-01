@@ -354,6 +354,7 @@ def test_guidance_scores_land_on_their_columns(tmp_path, monkeypatch):
 
 
 def test_matching_split_distance_charges_leaves_moved_not_whole_splits():
+    pytest.importorskip("scipy")                        # optional: pip install craic[speed]
     leaves = frozenset("abcdefgh")
 
     def tree(*sides):                                   # sides written without "a"
@@ -388,6 +389,7 @@ def _tree_rows():
 
 
 def test_figure2_keeps_families_with_every_tree_and_scales_msd_per_split():
+    pytest.importorskip("scipy")
     import figure2 as F
     kept = F.with_every_tree(_tree_rows())
     assert [r["family"] for r in kept] == ["f0", "f2", "f3", "f4"]
@@ -399,6 +401,7 @@ def test_figure2_keeps_families_with_every_tree_and_scales_msd_per_split():
 
 
 def test_figure2_draws_the_figure(tmp_path):
+    pytest.importorskip("scipy")
     pytest.importorskip("matplotlib")
     import figure2 as F
     out = tmp_path / "figure2.svg"

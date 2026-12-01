@@ -18,5 +18,6 @@ ABOUT_URL = WEBSITE + "about/"
 # preprint; when it is published, replace it with the journal citation. The
 # same text is in CITATION.cff, README.md and docs/about.md — change all four
 # (docs/editing-docs.md has the checklist).
-CITATION = ("McInerney J. 2026. CRAIC: interactive interrogation of multiple "
-            "sequence alignment uncertainty. bioRxiv preprint (link to follow).")
+CITATION = ("McInerney JO. 2026. CRAIC: interactive interrogation of multiple "
+            "sequence alignment uncertainty. bioRxiv 2026.10.01.756022. "
+            "doi: https://doi.org/10.64898/2026.10.01.756022")

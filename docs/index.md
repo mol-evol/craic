@@ -94,8 +94,9 @@ Wondering why this exists when you already have an alignment viewer? Read
 ## Citing CRAIC
 
 !!! quote "If you use CRAIC, please cite"
-    McInerney J. 2026. CRAIC: interactive interrogation of multiple sequence alignment
-    uncertainty. bioRxiv preprint (link to follow).
+    McInerney JO. 2026. CRAIC: interactive interrogation of multiple sequence alignment
+    uncertainty. bioRxiv 2026.10.01.756022.
+    doi: https://doi.org/10.64898/2026.10.01.756022
 
 The paper is under review; the **[About page](about.md)** has the current citation,
 BibTeX, and the methods to cite alongside it.

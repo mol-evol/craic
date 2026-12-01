@@ -17,18 +17,19 @@ repository-code: "https://github.com/mol-evol/craic"
 url: "https://mol-evol.github.io/craic/"
 license: MIT
 version: 0.5.17
-# While the paper is under review this is the bioRxiv preprint. Add its doi when
-# bioRxiv posts it; when the paper is published, replace this block with the
-# journal article. See docs/editing-docs.md for the other places to update.
+# While the paper is under review this is the bioRxiv preprint; when the paper
+# is published, replace this block with the journal article. See
+# docs/editing-docs.md for the other places to update.
 preferred-citation:
   type: article
   title: "CRAIC: interactive interrogation of multiple sequence alignment uncertainty"
   authors:
     - family-names: McInerney
-      given-names: James
+      given-names: James O.
       affiliation: "University of Liverpool"
       orcid: "https://orcid.org/0000-0003-1885-2503"
       website: "https://mol-evol.github.io/"
   journal: "bioRxiv"
   year: 2026
-  notes: "Preprint; link to follow."
+  doi: "10.64898/2026.10.01.756022"
+  notes: "Preprint 2026.10.01.756022."

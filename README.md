@@ -311,8 +311,9 @@ Bug reports, ideas, and pull requests are welcome — see
 
 If you use CRAIC in your research, please cite:
 
-> McInerney J. 2026. CRAIC: interactive interrogation of multiple sequence alignment
-> uncertainty. bioRxiv preprint (link to follow).
+> McInerney JO. 2026. CRAIC: interactive interrogation of multiple sequence alignment
+> uncertainty. bioRxiv 2026.10.01.756022.
+> doi: https://doi.org/10.64898/2026.10.01.756022
 
 The paper is under review; this will become the journal citation when it is
 published. GitHub's "Cite this repository" button gives the same citation in other
