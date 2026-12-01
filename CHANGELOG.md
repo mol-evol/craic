@@ -36,6 +36,12 @@ ensemble aligns the sequences reversed (heads-or-tails), as GUIDANCE2 does.
 Track list and run in the background on the alignment on screen
 (`craic.ambiguity.external`). The benchmark uses the same wrappers.
 
+**Figure 2 with the matching split distance.** `benchmarks/bali_trees.py`
+reports, beside the Robinson–Foulds distance, the matching split distance of
+Lin, Rajan & Moret (2012), which counts a split wrong by one leaf as one leaf
+moved rather than two whole splits wrong. The new `benchmarks/figure2.py` draws
+the figure and prints its statistics from `bali_trees.py`'s output.
+
 **Drag across rows to select a block.** A drag that crosses rows selects those
 sequences as well as the columns, outlined in amber.
 
@@ -43,7 +49,7 @@ sequences as well as the columns, outlined in amber.
 Realign selected sequences against the rest (Ctrl/⌘+Shift+R) re-aligns the
 selected sequences within the selected columns against the other sequences,
 which keep their alignment. Before, the sandbox could only re-align a block for
-every sequence at once. 309 tests pass.
+every sequence at once. 311 tests pass.
 
 ## 0.5.16 — two scores, not one
 

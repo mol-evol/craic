@@ -369,3 +369,38 @@ def test_matching_split_distance_charges_leaves_moved_not_whole_splits():
     assert M.matching_split_distance(tree("bcdefg"), tree("h"), 8) == 1.0
     # TreeDist's MatchingSplitDistance gives 4 for ((a,b),(c,d),(e,f)) vs ((a,c),(b,d),(e,f))
     assert M.matching_split_distance(tree("cdef", "cd", "ef"), tree("bdef", "bd", "ef"), 6) == 4.0
+
+
+# --------------------------------------------------------------------------- #
+# figure2: the paper's figure 2 from bali_trees.py's output (0.5.17)
+# --------------------------------------------------------------------------- #
+
+def _tree_rows():
+    import figure2 as F
+    rows = []
+    for i, s in enumerate(["RV11", "RV11", "RV11", "RV12", "RV12"]):
+        r = {"family": f"f{i}", "set": s, "aligner": "mafft", "n_seqs": 8.0,
+             "n_cols": 100.0, "cols_removed": 10.0 * (i + 1), "gappy_cols_removed": 5.0}
+        r.update({f"{m}_{k}_ref": 0.1 * (i + 1) for m, _ in F.METRICS for k, *_ in F.MASKS})
+        rows.append(r)
+    rows[1]["msd_rcol_ref"] = np.nan                 # one mask left no tree here
+    return rows
+
+
+def test_figure2_keeps_families_with_every_tree_and_scales_msd_per_split():
+    import figure2 as F
+    kept = F.with_every_tree(_tree_rows())
+    assert [r["family"] for r in kept] == ["f0", "f2", "f3", "f4"]
+    # 8 leaves: an unrooted binary tree has 5 splits
+    assert F.distance(kept[:1], "msd", "col")[0] == pytest.approx(0.1 / 5)
+    assert F.distance(kept[:1], "rf", "col")[0] == pytest.approx(0.1)
+    # columns removed counts every family, with or without trees
+    assert list(F.removed_pct(F.in_set(_tree_rows(), "RV11"), "cols_removed")) == [10, 20, 30]
+
+
+def test_figure2_draws_the_figure(tmp_path):
+    pytest.importorskip("matplotlib")
+    import figure2 as F
+    out = tmp_path / "figure2.svg"
+    F.draw(_tree_rows(), str(out))
+    assert "<svg" in out.read_text()

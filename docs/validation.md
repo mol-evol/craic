@@ -427,16 +427,17 @@ family, the LG+G4 tree of its MAFFT alignment with the tree of its reference
 alignment, before and after each mask. Distances are normalised Robinson–Foulds
 and the matching split distance of Lin, Rajan & Moret (2012), here in leaves
 moved per split; means ± s.e. over the families in which every mask left a tree;
-paired Wilcoxon tests.
+paired Wilcoxon tests (RF first, then the matching split distance).
+`benchmarks/figure2.py` draws the figure and prints this table.
 
 | | RV11 (62 families) | RV12 (87 families) |
 |---|---|---|
-| columns removed by the mask, median | 67% | 16% |
+| columns removed by the mask, median over all 76 and 87 families | 67% | 16% |
 | RF, unmasked → columns masked | 0.365 → 0.499 (*p* = 0.024) | 0.265 → 0.265 (*p* = 0.71) |
-| matching split distance, unmasked → columns masked | 0.79 → 1.14 (*p* = 0.005) | 0.66 → 0.67 (*p* = 0.74) |
-| column mask against as many random columns | no difference (*p* = 0.13, 0.23) | better (*p* = 0.027, 0.026) |
-| residues below 0.5 masked, against unmasked | worse (*p* = 0.003, 0.0007) | no difference (*p* = 0.64, 0.71) |
-| lowest-scoring residues against as many random residues | better (*p* = 0.009, 0.015) | better (*p* = 0.0001, 0.006) |
+| matching split distance, unmasked → columns masked | 0.79 → 1.14 (*p* = 0.0052) | 0.66 → 0.67 (*p* = 0.74) |
+| column mask against as many random columns | no difference (*p* = 0.12, 0.23) | better (*p* = 0.027, 0.026) |
+| residues below 0.5 masked, against unmasked | worse (*p* = 0.0027, 0.00072) | no difference (*p* = 0.64, 0.71) |
+| lowest-scoring residues against as many random residues | better (*p* = 0.0092, 0.015) | better (*p* = 0.00011, 0.0063) |
 
 The matching split distance gives the same answers as RF with more power where
 there is an effect. Below 20% identity, masking — of columns or of residues —
@@ -502,6 +503,7 @@ python benchmarks/compare_scores.py summary scores_alisim_*.csv --by condition -
 
 # 5. figure 2
 python benchmarks/bali_trees.py bb3_release mafft --out bali_trees_mafft.csv
+python benchmarks/figure2.py bali_trees_mafft.csv --out figure2.png   # and its table
 ```
 
 Building the official scorer is described in the header of

@@ -171,7 +171,7 @@ The paper's figure 2 asks whether masking changes trees on real alignments.
 BAliBASE has no true tree, so `bali_trees.py` compares each tree with the tree
 from the family's reference alignment. It aligns every RV11 and RV12 family
 once, applies each mask to that alignment (nothing is re-aligned) and builds
-IQ-TREE 2 trees (LG+G4, `iqtree2` on your `PATH`):
+IQ-TREE 2 or 3 trees (LG+G4, `iqtree2` or `iqtree3` on your `PATH`):
 
 ```bash
 python benchmarks/bali_trees.py path/to/bb3_release mafft --out bali_trees_mafft.csv
@@ -179,7 +179,12 @@ python benchmarks/bali_trees.py path/to/bb3_release builtin --out bali_trees_bui
 ```
 
 It resumes if stopped. The columns are described in
-[results/README.md](results/README.md).
+[results/README.md](results/README.md). `figure2.py` then draws the figure
+and prints its statistics (it needs matplotlib and scipy):
+
+```bash
+python benchmarks/figure2.py bali_trees_mafft.csv --out figure2.png   # or .svg / .pdf
+```
 
 ## Five reliability scores on the same alignments (`compare_scores.py`)
 
