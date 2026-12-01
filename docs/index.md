@@ -13,7 +13,7 @@ phylogenetics so often goes quietly wrong.
 [Get started](getting-started.md){ .md-button }
 [How to cite](about.md#how-to-cite-craic){ .md-button }
 
-![The CRAIC alignment viewer, nucleotide view with a reliability track](assets/reliability-track.png){ width="100%" }
+![The CRAIC alignment viewer, nucleotide view with the match-probability track](assets/reliability-track.png){ width="100%" }
 
 ## What it does
 
@@ -23,8 +23,9 @@ phylogenetics so often goes quietly wrong.
 
     ---
 
-    A reliability score for every column and residue, from one pair-HMM, recomputed as
-    you edit. Preview a mask with a slider, or mask single residues by hand.
+    Two reliability scores for every column and residue: the match probability, from
+    one pair-HMM and recomputed as you edit, and stability under re-alignment. Preview
+    a mask with a slider, or mask single residues by hand.
 
     [Ambiguity tools](guide/ambiguity-tools.md)
 
@@ -79,12 +80,14 @@ phylogenetics so often goes quietly wrong.
 Nucleotides, codons and amino acids come from one representation, so you can align at
 one level and read the result at another.
 
-## Does the reliability score work?
+## Do the reliability scores work?
 
-On BAliBASE 3 and on simulations with a known answer, the score picks out misaligned
-columns well. Deleting the columns it flags still makes trees worse, and so does masking
-the flagged residues, so CRAIC is built for inspecting and curating an alignment rather
-than filtering it automatically. The evidence is in **[Validation](validation.md)**, and
+On BAliBASE 3 and on simulations with a known answer, both scores pick out misaligned
+columns well, within a few points of the best of TCS, ZORRO and GUIDANCE2 on every
+set; no method is best everywhere. Deleting the columns they flag, or masking the
+flagged residues, makes trees worse on the most divergent families (below 20%
+identity) and leaves them unchanged at 20–40%, so CRAIC is built for inspecting and
+curating an alignment rather than filtering it automatically. The evidence is in **[Validation](validation.md)**, and
 what the score cannot do is in **[Limitations](limitations.md)**.
 
 Wondering why this exists when you already have an alignment viewer? Read

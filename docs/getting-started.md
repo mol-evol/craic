@@ -61,10 +61,10 @@ The status bar shows **`core: rust`** once the native core is built, otherwise *
 
 ## Then try it with the answer known
 
-The fastest way to understand what the reliability score is claiming is to check it against
+The fastest way to understand what the match probability is claiming is to check it against
 a case where the right answer exists. **Teach → Generate dataset with known answer…** evolves
 sequences down a random tree and loads them *unaligned*. Align them, then compare the
-**Reliability** track — a prediction — against the **Reference correctness** track, which is
+**Match probability** track — a prediction — against the **Reference correctness** track, which is
 the outcome. Colour by **Correct placement** to see which individual residues went wrong, and
 open the **Column inspector** to read what the right answer was.
 

@@ -48,11 +48,11 @@ invented homology that does not exist. The status bar reports:
 
 - **SP** — the fraction of true homologous residue pairs the alignment recovered
 - **TC** — the fraction of true columns reproduced exactly
-- **reliability AUC** — how well CRAIC's reliability score predicted which
-  columns would be wrong (0.5 is chance)
+- **match AUC** (and **stability AUC**, once stability has been computed) — how
+  well each score predicted which columns would be wrong (0.5 is chance)
 
-Now switch between the **Reliability** track and the **Reference correctness**
-track. That comparison is the whole lesson: the reliability score is a prediction,
+Now switch between the **Match probability** track and the **Reference correctness**
+track. That comparison is the whole lesson: the match probability is a prediction,
 and here you can see it being right, and see it being wrong.
 
 ## See the answer, not just the verdict

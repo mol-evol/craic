@@ -42,8 +42,14 @@ them, cite it as well:
 
 - the pair-HMM posteriors and consistency transformation: ProbCons (Do et al., 2005,
   *Genome Research* 15:330–340);
+- the stability score's reversed-sequence replicates: heads-or-tails (Landan & Graur,
+  2007, *Molecular Biology and Evolution* 24:1380–1383);
 - any external aligner you ran through CRAIC: MAFFT, MUSCLE, Clustal Omega, ClustalW,
   ProbCons or PRANK;
+- any external column score you ran through CRAIC: TCS (Chang et al., 2014,
+  *Molecular Biology and Evolution* 31:1625–1637), ZORRO (Wu et al., 2012, *PLoS ONE*
+  7:e30288) with FastTree (Price et al., 2010, *PLoS ONE* 5:e9490), or GUIDANCE2
+  (Sela et al., 2015, *Nucleic Acids Research* 43:W7–W14);
 - rule-based trimming: trimAl (Capella-Gutiérrez et al., 2009) or Gblocks (Castresana,
   2000); outlier sequences: OD-seq (Jehl et al., 2015).
 

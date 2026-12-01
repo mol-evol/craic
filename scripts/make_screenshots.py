@@ -32,7 +32,7 @@ import numpy as np                                                 # noqa: E402
 from craic import simulate                                         # noqa: E402
 from craic.domain import Alignment, Alphabet, Level                # noqa: E402
 from craic.engines import BuiltinProgressive                       # noqa: E402
-from craic.gui.app import (CraicWindow, _COLOUR_CONFIDENCE,        # noqa: E402
+from craic.gui.app import (CraicWindow, _COLOUR_MATCH,             # noqa: E402
                            _COLOUR_TRUTH, _TRACKS, _TRUTH_TRACK)
 
 OUT = os.path.join(REPO, "docs", "assets")
@@ -41,7 +41,7 @@ WIDTH = 1400
 CELL = (13, 17)
 #: One dataset for every teaching shot, so the pictures agree with each other and
 #: a reader can follow one example across pages.
-SEED = 18
+SEED = 37
 
 
 def _app():
@@ -91,6 +91,7 @@ def wait_until(app, predicate, timeout: float = 180.0, what: str = "a background
 def fit(win, rows: int, height: int = 0) -> None:
     """Size the window to the data, so a shot of eight sequences is not mostly
     empty canvas."""
+    _settle(_app())             # let a just-hidden panel go, or the window cannot shrink
     win.resize(WIDTH, height or min(820, 190 + rows * win.canvas.cell_h))
 
 
@@ -110,10 +111,11 @@ def track_index(key_label: str) -> int:
 
 def simulated_pair(seed: int = SEED):
     """An unaligned dataset and its known-true alignment."""
-    # Divergence and indel load chosen so the built-in aligner gets most of it
-    # right and a clear minority wrong (SP ~0.76, TC ~0.51). A dataset it aligns
-    # perfectly makes an all-green picture that teaches nothing, and one it
-    # destroys is just as useless.
+    # Divergence, indel load and seed chosen so the built-in aligner gets most of
+    # it right and a clear minority wrong (SP ~0.81, TC ~0.54, about a quarter of
+    # columns below 0.5 match probability; re-chosen for 0.5.15's simulator).
+    # A dataset it aligns perfectly makes an all-green picture that teaches
+    # nothing, and one it destroys is just as useless.
     d = simulate.simulate(taxa=7, root_len=150, bmax=0.9, indel_rate=0.1,
                           rate_alpha=0.8, seed=seed)
     truth = Alignment(list(d["names"]), list(d["true_rows"]), Alphabet.DNA)
@@ -161,13 +163,13 @@ def main() -> int:
     win.canvas.set_cell_size(*CELL)
     fit(win, aligned.n_seqs)
 
-    win.track_combo.setCurrentIndex(track_index("reliability"))
+    win.track_combo.setCurrentIndex(track_index("match probability"))
     wait_until(app, lambda: win.canvas.nt_scores is not None,
-               what="the reliability analysis")
+               what="the match probability")
     shot(app, win, "reliability-track.png")
-    win.color_combo.setCurrentIndex(_COLOUR_CONFIDENCE)
-    wait_until(app, lambda: win.canvas.color_mode == "confidence",
-               what="confidence colouring")
+    win.color_combo.setCurrentIndex(_COLOUR_MATCH)
+    wait_until(app, lambda: win.canvas.color_mode == "match",
+               what="match-probability colouring")
     shot(app, win, "confidence-colouring.png")
 
     print("masking", flush=True)
@@ -189,13 +191,33 @@ def main() -> int:
     win.sandbox._close_progress()
     _settle(app, 6)
     shot(app, win, "realignment-sandbox.png")
+    # The posterior views read best over about 30 columns: wider, and the matrix
+    # shrinks to a hairline diagonal. Take the 30 that score lowest.
+    col = np.nan_to_num(win.reliability.col_consistency, nan=1.0)
+    start = int(np.argmin(np.convolve(col, np.ones(30), "valid")))
+    win.canvas.select_nt_range(start, start + 30)
     win.tabs.setCurrentWidget(win.posterior)
     wait_until(app, lambda: win.posterior.heatmap.view is not None,
                timeout=120, what="the posterior matrix")
     shot(app, win, "posterior-explorer.png")
+    for mode, name in (("Residual (minus current)", "residual.png"),
+                       ("Profile (i vs rest)", "profile.png")):
+        win.posterior.mode.setCurrentText(mode)
+        wait_until(app, lambda: win.posterior.heatmap.view is not None,
+                   timeout=120, what=f"the {mode} view")
+        shot(app, win, name)
+    win.posterior.mode.setCurrentIndex(0)
     win.dock.hide()
-    win.canvas.select_nt_range(0, 0)
+    win.canvas.clear_selection()
     fit(win, aligned.n_seqs)
+
+    # Probe a residue where the score is lowest, so it has somewhere else to go.
+    col = 40 + int(np.nanargmin(win.reliability.col_consistency[40:110]))
+    seq = next(i for i, r in enumerate(win.aln.rows) if r[col] != "-")
+    win._on_residue_clicked(seq, col)
+    wait_until(app, lambda: win.canvas._probe is not None, what="the residue probe")
+    shot(app, win, "probe.png")
+    win.canvas.set_probe(None)
 
     # ---- teaching: the same dataset, with its answer attached -------------- #
     print("teaching", flush=True)

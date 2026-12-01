@@ -17,7 +17,7 @@ strength of it. Build the alignment with whatever engine you trust, and use
 CRAIC to find out which parts of it you should not rely on. See
 [Background & intent](background.md).
 
-**Is the reliability score the same as GUIDANCE / TCS / ZORRO?**
+**Are CRAIC's scores the same as GUIDANCE / TCS / ZORRO?**
 
 No, and the docs try to be careful about this. The match probability is in the
 spirit of TCS and ZORRO — a posterior-based measure of how well the evidence
@@ -26,7 +26,9 @@ pair-HMM, so the numbers are not interchangeable with theirs. The stability
 score is inspired by GUIDANCE but is explicitly *not* equivalent: GUIDANCE
 bootstraps the guide tree and re-runs the aligner that built the alignment,
 typically ~100 times; CRAIC runs 16 replicates of its own engine. It is a
-cheaper, weaker relative. If you need GUIDANCE numbers, run GUIDANCE.
+cheaper, weaker relative. If you need their numbers, CRAIC can run TCS, ZORRO
+and GUIDANCE2 for you when they are installed; each appears in the Track list
+(see [Installation](installation.md#optional-other-reliability-scores)).
 
 **Why does a column of identical residues sometimes score badly?**
 

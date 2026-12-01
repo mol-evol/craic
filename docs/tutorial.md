@@ -59,7 +59,7 @@ Set the **Colour** dropdown to **Match probability** (or **Stability**). Now the
 themselves are shaded by their own score, so uncertainty shows up exactly where you're
 reading. **View ▸ Colour whole columns** shades each residue by its column's score instead.
 
-![Confidence colouring](assets/confidence-colouring.png){ width="100%" }
+![Match-probability colouring](assets/confidence-colouring.png){ width="100%" }
 
 ## 6. Preview and export a mask
 

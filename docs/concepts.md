@@ -14,8 +14,8 @@ matrix `P[i, j] = P(residue i of A is homologous to residue j of B)`.
 That single matrix powers:
 
 - the **posterior explorer** (it renders `P` directly),
-- the **consistency** reliability score (the average `P` over the residue pairs a column
-  asserts),
+- the **match probability** (the average `P` over the residue pairs a column asserts,
+  with a residue opposite a gap counting the probability that it has no partner there),
 - the built-in **maximum-expected-accuracy** aligner (it decodes `P` for the alignment that
   maximises the expected number of correctly-aligned residue pairs).
 

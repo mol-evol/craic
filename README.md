@@ -30,7 +30,7 @@ It handles nucleotides, codons, and amino acids from a single canonical represen
 and lets you switch between them live, so you can align at whatever level is most
 informative and read the result at whatever level you think in.
 
-![CRAIC — nucleotide view with reliability track](docs/screenshot_nt.png)
+![CRAIC — nucleotide view with the match-probability track](docs/assets/reliability-track.png)
 
 ## What makes it different
 

@@ -67,8 +67,8 @@ the first three agree):
 5. `CITATION.cff`: the `preferred-citation` block, which drives GitHub's **Cite this
    repository** button.
 
-**When bioRxiv posts the preprint**, replace "link to follow" with its DOI link
-(`https://doi.org/…`), and add `doi: "…"` to `preferred-citation` in `CITATION.cff`.
+All five give the bioRxiv preprint with its DOI, and `CITATION.cff` has it as
+`doi:` in `preferred-citation`.
 
 **When the paper is published**, replace the preprint with the journal citation
 (journal, volume, pages, DOI), and in `CITATION.cff` set `journal`, `volume`, `start`,

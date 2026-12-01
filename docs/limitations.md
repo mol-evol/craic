@@ -53,8 +53,9 @@ matter:
   level of an individual column.
 
 It is a cheap, weak relative of the published method. If you need GUIDANCE
-numbers, run GUIDANCE — the server at `guidance.tau.ac.il` is live and
-GUIDANCE3 is pip-installable.
+numbers, run GUIDANCE: CRAIC runs GUIDANCE2 as a track when it is installed
+(see [Installation](installation.md#optional-other-reliability-scores)), the
+server at `guidance.tau.ac.il` is live, and GUIDANCE3 is pip-installable.
 
 ## The match probability is not TCS
 
