@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+import warnings
 from typing import Optional
 
 import numpy as np
@@ -547,7 +548,7 @@ class CraicWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(
             self, "Open sequences / alignment", "",
             "Sequences and sessions (*.fa *.fasta *.fna *.faa *.phy *.aln *.sto *.nex "
-            f"*{session_mod.SUFFIX});;All files (*)")
+            f"*{session_mod.SUFFIX} *.craic.json);;All files (*)")
         if path:
             self.open_path(path)
 
@@ -570,7 +571,9 @@ class CraicWindow(QMainWindow):
         try:
             self.aln.meta["groups"] = self._groups        # written to the sidecar by io
             self.aln.meta["annotations"] = self._annotations
-            io.save_alignment(path, self.aln, key)
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", io.SidecarNotWritten)
+                io.save_alignment(path, self.aln, key)
             self._path = path
             # The residues, groups and annotations are now on disk (the latter
             # two in the sidecar), so the work is not at risk and the document is
@@ -579,10 +582,15 @@ class CraicWindow(QMainWindow):
             # discover it tomorrow.
             self._set_dirty(False)
             self._clear_autosave()
-            if self.reference is not None:
+            skipped = [w for w in caught if issubclass(w.category, io.SidecarNotWritten)]
+            if skipped:
+                self.sel_lbl.setText(f"saved {os.path.basename(path)}, but {skipped[0].message}")
+            elif self.reference is not None:
                 self.sel_lbl.setText(
                     f"saved {os.path.basename(path)} — the reference alignment is "
                     "not part of a standard format; use Save session to keep it")
+            else:
+                self.sel_lbl.setText(f"saved {os.path.basename(path)}")
             hist = self.aln.meta.get("history", [])
             if hist:
                 side = os.path.splitext(path)[0] + ".craic-history.txt"
@@ -1004,7 +1012,9 @@ class CraicWindow(QMainWindow):
         base = QStandardPaths.writableLocation(QStandardPaths.AppDataLocation) or ""
         if not base:                              # pragma: no cover - defensive
             base = os.path.join(os.path.expanduser("~"), ".craic")
-        return os.path.join(base, "craic", "recovery" + session_mod.SUFFIX)
+        # A fixed name, not built from session_mod.SUFFIX: 0.5.17 and earlier
+        # wrote recovery.craic.json, and a recovery file they left must be found.
+        return os.path.join(base, "craic", "recovery.craic.json")
 
     def _touch_autosave(self):
         """Schedule an autosave shortly after a change, coalescing bursts of

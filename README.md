@@ -119,7 +119,7 @@ export, useless as a way to put work down and pick it up tomorrow.
 
 So CRAIC has a session document: readable JSON, versioned, holding all of it.
 **File → Save session** (`Ctrl+S`) writes one; **Open session…** restores it, and
-a `.craic.json` also opens straight from the ordinary Open dialog. Exporting the
+a `.craic-session.json` also opens straight from the ordinary Open dialog. Exporting the
 alignment to a standard format is **Save alignment as…** (`Ctrl+Shift+S`) and is
 unchanged.
 
@@ -132,7 +132,7 @@ Alongside it:
   next launch if CRAIC did not exit cleanly. A clean exit removes it, so a
   recovery prompt always means something went wrong.
 
-`craic session work.fasta.craic.json` prints what a session holds, including the
+`craic session work.fasta.craic-session.json` prints what a session holds, including the
 whole provenance log, and `-o` exports its alignment.
 
 ## Command line
@@ -143,7 +143,7 @@ craic align seqs.fasta -o aln.fasta            # or --engine mafft
 craic score aln.fasta --reference truth.fasta -o scores.tsv
 craic mask  aln.fasta --threshold 0.5 -o masked.fasta
 craic trim  aln.fasta --method gappyout -o trimmed.fasta
-craic session work.fasta.craic.json            # what is in a saved session
+craic session work.fasta.craic-session.json    # what is in a saved session
 ```
 
 `craic` with no arguments, or with a file, still opens the workbench. Output goes

@@ -282,6 +282,70 @@ def test_sequence_groups_sidecar_roundtrip(tmp_path):
     assert not os.path.exists(io.sidecar_path(path))
 
 
+# A session saved beside an alignment must survive saving that alignment. Up to
+# 0.5.17 the session and the groups sidecar had the same name, so saving the
+# alignment deleted or overwrote the session without a word.
+def _work_alignment(tmp_path, groups):
+    path = str(tmp_path / "work.fasta")
+    with open(path, "w") as fh:
+        fh.write(">a\nAC-GT\n>b\nACAGT\n")
+    aln = io.load_alignment(path)
+    if groups:
+        aln.meta["groups"] = {"pair": ["a", "b"]}
+    return path, aln
+
+
+def test_session_and_sidecar_have_different_names():
+    from craic import session as session_mod
+
+    path = "work.fasta"
+    assert session_mod.session_path_for(path) != io.sidecar_path(path)
+
+
+@pytest.mark.parametrize("groups", [False, True])
+def test_saving_the_alignment_keeps_the_session_beside_it(tmp_path, groups):
+    from craic import session as session_mod
+
+    path, aln = _work_alignment(tmp_path, groups)
+    sp = session_mod.session_path_for(path)
+    session_mod.Session(alignment=aln, source_path=path).save(sp)
+    io.save_alignment(path, aln)
+    assert os.path.exists(sp)
+    assert session_mod.Session.load(sp).alignment.rows == aln.rows
+    if groups:                                     # the groups went to the sidecar
+        assert io.load_groups(path) == {"pair": ["a", "b"]}
+
+
+@pytest.mark.parametrize("groups", [False, True])
+def test_a_session_under_the_old_name_is_left_alone(tmp_path, groups):
+    from craic import session as session_mod
+
+    path, aln = _work_alignment(tmp_path, groups)
+    old = path + ".craic.json"                     # 0.5.17's session name
+    session_mod.Session(alignment=aln, source_path=path).save(old)
+    with open(old, "rb") as fh:
+        before = fh.read()
+    if groups:                                     # the groups cannot be written
+        with pytest.warns(UserWarning, match="session"):
+            io.save_alignment(path, aln)
+    else:
+        io.save_alignment(path, aln)
+    with open(old, "rb") as fh:
+        assert fh.read() == before
+
+
+def test_cli_session_export_keeps_the_session(tmp_path):
+    from craic import cli, session as session_mod
+
+    path, aln = _work_alignment(tmp_path, groups=False)
+    sp = session_mod.session_path_for(path)
+    session_mod.Session(alignment=aln, source_path=path).save(sp)
+    with pytest.raises(SystemExit):
+        cli.main(["session", sp, "-o", path])
+    assert os.path.exists(sp)
+    assert session_mod.Session.load(sp).alignment.rows == aln.rows
+
+
 def test_anchored_realign_preserves_residues_and_shape():
     from craic import editing
     from craic.engines import BuiltinProgressive

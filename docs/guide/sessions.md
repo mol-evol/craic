@@ -19,9 +19,10 @@ judgement.
 
 ## Saving a session
 
-**File → Save session** (`Ctrl+S`) writes a `.craic.json` document holding all of
-it. **Open session…** restores it — and a session also opens from the ordinary
-Open dialog, since CRAIC recognises one by its content.
+**File → Save session** (`Ctrl+S`) writes a `.craic-session.json` document holding
+all of it. **Open session…** restores it — and a session also opens from the
+ordinary Open dialog, since CRAIC recognises one by its content. Sessions saved
+by CRAIC 0.5.17 and earlier end in `.craic.json` and still open.
 
 `Ctrl+S` deliberately saves the *session* rather than exporting the alignment,
 because it is the operation that loses nothing, and so is the right thing for a
@@ -64,7 +65,7 @@ something actually went wrong.
 ## From the command line
 
 ```bash
-craic session work.fasta.craic.json
+craic session work.fasta.craic-session.json
 ```
 
 prints what the session holds, including every step of the provenance log; `-o`

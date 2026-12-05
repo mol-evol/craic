@@ -75,9 +75,21 @@ def load_annotations(path: str) -> list:
     return out
 
 
+class SidecarNotWritten(UserWarning):
+    """The groups and annotations were not saved, to protect a session file."""
+
+
 def write_sidecar(path: str, groups: dict, annotations: list) -> None:
-    """Write groups + annotations to the sidecar (or remove it if both are empty)."""
+    """Write groups + annotations to the sidecar (or remove it if both are empty).
+
+    Up to CRAIC 0.5.17 a session saved beside the alignment had the sidecar's
+    name, so the file there may be a session. A session is never removed or
+    overwritten: the groups and annotations are not written, with a warning.
+    """
     import json
+    import warnings
+
+    from .session import is_session_file, session_path_for
 
     side = sidecar_path(path)
     data = {}
@@ -85,6 +97,13 @@ def write_sidecar(path: str, groups: dict, annotations: list) -> None:
         data["groups"] = {k: list(v) for k, v in groups.items()}
     if annotations:
         data["annotations"] = list(annotations)
+    if is_session_file(side):
+        if data:
+            warnings.warn(
+                f"groups and annotations not saved: {os.path.basename(side)} is a CRAIC "
+                f"session; rename it to {os.path.basename(session_path_for(path))} to "
+                "keep both", SidecarNotWritten, stacklevel=2)
+        return
     if not data:
         if os.path.exists(side):
             try:

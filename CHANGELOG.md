@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased — saving an alignment no longer destroys its session
+
+**Sessions have their own name.** A session saved beside an alignment was
+named `<alignment>.craic.json`, which is also the name of the sidecar that holds
+the alignment's sequence groups and column annotations. Saving the alignment
+rewrote the sidecar, so it deleted the session (when there were no groups or
+annotations) or overwrote it (when there were), without a warning. In the
+window, saving the alignment also marked the work as saved and removed the
+crash-recovery file, so nothing was left to recover. `craic session S -o A` did
+the same to the session it had just read. Sessions are now saved as
+`<alignment>.craic-session.json`. The sidecar keeps its name and format.
+
+**Sessions saved under the old name are protected.** They still open, from Open
+session and from the ordinary Open dialog. If the file at the sidecar's name is
+a session, saving the alignment leaves it untouched; any groups and annotations
+are not written, and CRAIC warns (in the window, in the status line). Renaming
+the session to `.craic-session.json` frees the name. The crash-recovery file is
+still `recovery.craic.json`, so one left by an earlier version is found.
+
 ## 0.5.17 — the five-method benchmark, and block editing
 
 **A column is correct only if it is exactly right.** The benchmark's AUC

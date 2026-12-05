@@ -9,7 +9,7 @@ Everything else is a subcommand that runs headless:
     craic mask  aln.fasta -o masked.fasta --residues   # mask residues, keep columns
     craic trim  aln.fasta -o trimmed.fasta --method gappyout
     craic simulate -o truth.fasta --taxa 12 --divergence 0.35
-    craic session work.fasta.craic.json            # what is in a saved session
+    craic session work.fasta.craic-session.json    # what is in a saved session
     craic engines                                  # engines and their --param keys
 
 The headless path never imports PySide6. That is the point of it: a reliability
@@ -514,7 +514,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_make_app)
 
     p = sub.add_parser("session", help="describe a saved session, or export its alignment")
-    p.add_argument("input", help="a .craic.json session document")
+    p.add_argument("input", help="a .craic-session.json session document "
+                                 "(or .craic.json, from CRAIC 0.5.17 and earlier)")
     p.add_argument("-o", "--out", help="also write the session's alignment here")
     p.add_argument("--format", help="output format (default: from the extension)")
     p.set_defaults(func=cmd_session)

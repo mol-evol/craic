@@ -81,7 +81,7 @@ headless path imports Qt, so it works over SSH and in a job script. See the
 
 **Where did my work go when I closed the program?**
 
-It should have asked. CRAIC keeps a session document (`*.craic.json`) holding the
+It should have asked. CRAIC keeps a session document (`*.craic-session.json`) holding the
 alignment, the reference, annotations, groups and the provenance log — `Ctrl+S`
 saves it — and autosaves for crash recovery. If you were caught by an older
 version, see [Sessions & unsaved work](guide/sessions.md).

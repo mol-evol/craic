@@ -129,7 +129,7 @@ predicting which columns are actually correct, given a known answer. 0.5 is
 chance. This is the number that says whether the reliability claim is worth
 anything on a given dataset.
 
-**Session** — CRAIC's own document (`*.craic.json`): the alignment plus the
+**Session** — CRAIC's own document (`*.craic-session.json`): the alignment plus the
 reference, annotations, sequence groups, provenance log and view state. A FASTA
 export keeps the residues and drops all of that.
 

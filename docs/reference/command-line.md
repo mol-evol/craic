@@ -178,8 +178,8 @@ reference is attached, and the full provenance log of how the alignment was
 arrived at.
 
 ```bash
-craic session work.fasta.craic.json
-craic session work.fasta.craic.json -o alignment.nex   # export its alignment
+craic session work.fasta.craic-session.json
+craic session work.fasta.craic-session.json -o alignment.nex   # export its alignment
 ```
 
 A session is readable JSON by design, but "what is in here and how did it get

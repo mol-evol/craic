@@ -32,8 +32,12 @@ from .domain import Alignment, Alphabet, CodingSpec
 #: recognise the major version refuses the file rather than guessing at it.
 FORMAT_VERSION = 1
 
-#: Suffix for an explicit session document saved beside the alignment.
-SUFFIX = ".craic.json"
+#: Suffix for an explicit session document saved beside the alignment. It must
+#: differ from the groups sidecar's ``.craic.json`` (``io.sidecar_path``): up to
+#: 0.5.17 the two shared that name, and saving the alignment deleted or
+#: overwrote the session. Sessions saved under the old name still open, because
+#: a session is recognised by its content.
+SUFFIX = ".craic-session.json"
 
 
 class SessionError(ValueError):
