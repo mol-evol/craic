@@ -1,6 +1,48 @@
 # Changelog
 
-## Unreleased — saving an alignment no longer destroys its session
+## 0.5.18 — a built-in aligner level with ProbCons, and sessions that survive saving the alignment
+
+**Two kinds of gap.** The pair-HMM can now have a second pair of gap states for
+long gaps, as ProbCons's does (`long_gaps`). One affine gap cost has to choose
+between making long gaps too expensive and short ones too cheap; two gap
+classes need not. The five-state forward-backward is in the Rust core
+(`pair_posteriors_dual`) and in the NumPy fallback, which agree to 10⁻⁹.
+
+**A trained gap model.** The built-in engine used to estimate its gap
+probabilities from a quick pilot alignment. On distant families the pilot is
+unreliable and the estimates are mostly noise, and on simulated DNA they were
+worse than a fixed value at every divergence tested. The new `gaps="trained"`
+uses gap probabilities chosen for accuracy on reference alignments, for short
+and long gaps (`TRAINED_GAPS`), and for protein still trusts the family's own
+estimate of the gap-open probability in proportion to the pilot alignment's
+identity (fully above 45%, not at all below 25%). The values were chosen on
+SABRE and OXBench (drive5's benchmark collection) and on AliSim replicates that
+no reported benchmark uses; BAliBASE and the Table 1 AliSim sets were held back
+to test them.
+
+**Parameters for each pair, and the levels.** `pairwise=True` gives each pair of
+sequences its own emission model and gap probabilities, from its identity and
+gaps in the pilot, shrunk toward the family's. Every compute level now uses the
+trained gap model, and *max* also sets parameters pair by pair. On BAliBASE RV11
+and RV12 (163 families, official core-block scores) every level gained about
+0.02 SP: *min* 0.770 → 0.792, *med* 0.824 → 0.846, *max* 0.830 → 0.851 (TC
+0.676 → 0.705; better on 90 families, worse on 41, p = 3 × 10⁻⁸). The *max* level
+is level with ProbCons (0.850) and MUSCLE (0.856, p = 0.11), and ahead of MAFFT
+(0.818). On the simulated DNA of Table 1 it went from 0.777 to
+0.811; on simulated protein it is unchanged (0.929 to 0.928). The engine
+setting **Gap model: estimated** (`gaps="estimate"`, with `long_gaps=False` and
+`pairwise=False` in the API) is the aligner of 0.5.17, reproduced exactly.
+
+**Sequence weighting, and other things that did not help.** `weights=True`
+weights sequences by ClustalW's tree weights in the consistency transformation,
+the profile merges and the refinement. It made alignments of real proteins
+slightly worse (SABRE −0.005 SP, OXBench −0.001) and is off; it is a setting in
+the engine dialog. A second pilot round, more refinement and a third
+consistency pass did not help either, and are not included.
+
+**The scores are unchanged.** The match probability and stability do not use
+the aligner's levels: stability's re-alignments name their settings, and a test
+checks that changing the levels cannot change it.
 
 **Sessions have their own name.** A session saved beside an alignment was
 named `<alignment>.craic.json`, which is also the name of the sidecar that holds
@@ -18,6 +60,11 @@ a session, saving the alignment leaves it untouched; any groups and annotations
 are not written, and CRAIC warns (in the window, in the status line). Renaming
 the session to `.craic-session.json` frees the name. The crash-recovery file is
 still `recovery.craic.json`, so one left by an earlier version is found.
+
+**A new teaching dataset for the screenshots.** The new aligner gets the old
+one (seed 37) almost exactly right, which makes pictures with nothing to show.
+`scripts/make_screenshots.py` now uses seed 29, on which every aligner tested
+makes errors, and centres the residue it probes.
 
 ## 0.5.17 — the five-method benchmark, and block editing
 

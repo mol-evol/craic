@@ -32,6 +32,12 @@ except Exception:  # pragma: no cover
     _rust = None
     HAVE_RUST = False
 
+#: Whether the compiled core has the five-state (long-gap) kernel. A core built
+#: from an older checkout does not; CRAIC then uses the NumPy mirror and says
+#: so once, rather than failing.
+HAVE_DUAL = HAVE_RUST and hasattr(_rust, "pair_posteriors_dual")
+_warned_dual = False
+
 
 class Cancelled(Exception):
     """Raised when a caller asks an in-progress computation to stop."""
@@ -248,8 +254,15 @@ def pair_posteriors(
     bg: Sequence[float],
     delta: float = 0.02,
     epsilon: float = 0.5,
+    delta2: float = 0.0,
+    epsilon2: float = 0.0,
 ) -> np.ndarray:
     """Dispatch to Rust if available, else the NumPy mirror. Returns (m, n).
+
+    With ``delta2 > 0`` the model has a second pair of gap states, for long
+    gaps (open ``delta2``, extend ``epsilon2``): the five-state pair-HMM of
+    ProbCons. ``delta2 = 0`` is the three-state model, computed exactly as
+    before.
 
     ``delta`` and ``epsilon`` are validated here, in the one place both backends
     go through. Out-of-range values are not a curiosity: ``delta >= 0.5`` makes
@@ -258,6 +271,23 @@ def pair_posteriors(
     score, while the NumPy path raises. A silently wrong number is worse than a
     loud failure, so both now fail loudly.
     """
+    if delta2 > 0.0:
+        _check_dual_gap_params(delta, epsilon, delta2, epsilon2)
+        if HAVE_RUST and not HAVE_DUAL:
+            global _warned_dual
+            if not _warned_dual:
+                _warned_dual = True
+                import warnings
+                warnings.warn("the compiled core predates long-gap states; rebuild it "
+                              "(maturin develop --release, or ./build_rust.sh). Until "
+                              "then the slow NumPy fallback is used.",
+                              RuntimeWarning, stacklevel=2)
+        if HAVE_DUAL:
+            post, m, n = _rust.pair_posteriors_dual(
+                list(a_idx), list(b_idx), k, list(joint_flat), list(bg),
+                delta, epsilon, delta2, epsilon2)
+            return np.asarray(post, dtype=float).reshape(m, n)
+        return _pp_numpy_dual(a_idx, b_idx, k, joint_flat, bg, delta, epsilon, delta2, epsilon2)
     _check_gap_params(delta, epsilon)
     if HAVE_RUST:
         post, m, n = _rust.pair_posteriors(
@@ -287,17 +317,32 @@ def _check_gap_params(delta: float, epsilon: float) -> None:
         )
 
 
+def _check_dual_gap_params(delta: float, epsilon: float, delta2: float, epsilon2: float) -> None:
+    """The five-state chain leaves M with probability ``2*(delta + delta2)``."""
+    if not (delta > 0.0 and delta2 > 0.0 and 2.0 * (delta + delta2) < 1.0):
+        raise ValueError(
+            f"delta and delta2 must be positive with 2*(delta + delta2) < 1; "
+            f"got {delta!r}, {delta2!r}")
+    for name, e in (("epsilon", epsilon), ("epsilon2", epsilon2)):
+        if not (0.0 <= e < 1.0):
+            raise ValueError(f"{name} must be in [0, 1); got {e!r}")
+
+
 def posterior_matrix(
     seq_a: str,
     seq_b: str,
     model: EmissionModel,
     delta: float = 0.02,
     epsilon: float = 0.5,
+    delta2: float = 0.0,
+    epsilon2: float = 0.0,
 ) -> np.ndarray:
-    """High-level helper: ungapped strings in, (len_a, len_b) posteriors out."""
+    """High-level helper: ungapped strings in, (len_a, len_b) posteriors out.
+    ``delta2``/``epsilon2`` add long-gap states (see :func:`pair_posteriors`)."""
     a = model.encode(seq_a.replace("-", ""))
     b = model.encode(seq_b.replace("-", ""))
-    return pair_posteriors(a, b, model.k, model.joint.ravel(), model.bg, delta, epsilon)
+    return pair_posteriors(a, b, model.k, model.joint.ravel(), model.bg, delta, epsilon,
+                           delta2, epsilon2)
 
 
 def gotoh_align(S: np.ndarray, gap_open: float, gap_extend: float, cancelled=None):
@@ -471,6 +516,84 @@ def _pp_numpy(a_idx, b_idx, k, joint_flat, bg, delta, epsilon) -> np.ndarray:
             bm[i][j] = sm
             bi[i][j] = si
             bd[i][j] = sd
+
+    post = np.zeros((m, n))
+    for i in range(1, m + 1):
+        for j in range(1, n + 1):
+            post[i - 1, j - 1] = min(1.0, exp(fm[i][j] + bm[i][j] - z))
+    return post
+
+
+def _pp_numpy_dual(a_idx, b_idx, k, joint_flat, bg, delta, epsilon, delta2,
+                   epsilon2) -> np.ndarray:
+    """NumPy mirror of the Rust five-state kernel (``pair_posteriors_dual``)."""
+    a = list(a_idx)
+    b = list(b_idx)
+    m, n = len(a), len(b)
+    joint = np.asarray(joint_flat, dtype=float).reshape(k, k)
+    ljoint = np.log(np.maximum(joint, 1e-300))
+    lbg = np.log(np.maximum(np.asarray(bg, dtype=float), 1e-300))
+    ld = (log(delta), log(delta2))
+    le = (log(epsilon), log(epsilon2))
+    lgm = (log(1.0 - epsilon), log(1.0 - epsilon2))
+    lmm = log(1.0 - 2.0 * delta - 2.0 * delta2)
+    NEG = -inf
+
+    def lse(*xs):
+        mx = max(xs)
+        if mx == NEG:
+            return NEG
+        return mx + log(sum(exp(x - mx) for x in xs))
+
+    def grid():
+        return [[NEG] * (n + 1) for _ in range(m + 1)]
+
+    fm, fi, fd = grid(), (grid(), grid()), (grid(), grid())
+    fm[0][0] = 0.0
+    for i in range(m + 1):
+        for j in range(n + 1):
+            if i == 0 and j == 0:
+                continue
+            if i > 0 and j > 0:
+                p = (i - 1, j - 1)
+                fm[i][j] = ljoint[a[i - 1], b[j - 1]] + lse(
+                    fm[p[0]][p[1]] + lmm,
+                    *(fi[c][p[0]][p[1]] + lgm[c] for c in (0, 1)),
+                    *(fd[c][p[0]][p[1]] + lgm[c] for c in (0, 1)))
+            for c in (0, 1):
+                if i > 0:
+                    fi[c][i][j] = lbg[a[i - 1]] + lse(fm[i - 1][j] + ld[c], fi[c][i - 1][j] + le[c])
+                if j > 0:
+                    fd[c][i][j] = lbg[b[j - 1]] + lse(fm[i][j - 1] + ld[c], fd[c][i][j - 1] + le[c])
+    z = lse(fm[m][n], fi[0][m][n], fd[0][m][n], fi[1][m][n], fd[1][m][n])
+
+    bm, bi, bd = grid(), (grid(), grid()), (grid(), grid())
+    bm[m][n] = bi[0][m][n] = bd[0][m][n] = bi[1][m][n] = bd[1][m][n] = 0.0
+    for i in range(m, -1, -1):
+        for j in range(n, -1, -1):
+            if i == m and j == n:
+                continue
+            sm = NEG
+            si, sd = [NEG, NEG], [NEG, NEG]
+            if i < m and j < n:
+                t = bm[i + 1][j + 1] + ljoint[a[i], b[j]]
+                sm = lse(sm, t + lmm)
+                for c in (0, 1):
+                    si[c] = lse(si[c], t + lgm[c])
+                    sd[c] = lse(sd[c], t + lgm[c])
+            for c in (0, 1):
+                if i < m:
+                    t = bi[c][i + 1][j] + lbg[a[i]]
+                    sm = lse(sm, t + ld[c])
+                    si[c] = lse(si[c], t + le[c])
+                if j < n:
+                    t = bd[c][i][j + 1] + lbg[b[j]]
+                    sm = lse(sm, t + ld[c])
+                    sd[c] = lse(sd[c], t + le[c])
+            bm[i][j] = sm
+            for c in (0, 1):
+                bi[c][i][j] = si[c]
+                bd[c][i][j] = sd[c]
 
     post = np.zeros((m, n))
     for i in range(1, m + 1):

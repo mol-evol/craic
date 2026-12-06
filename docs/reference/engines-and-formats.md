@@ -28,7 +28,7 @@ command line the same settings are `--param KEY=VALUE` (see
 
 | Engine | Settings (key: default) |
 | --- | --- |
-| Built-in | compute level `effort`: med · gap open probability `delta`: *estimated from the data* · gap extension probability `epsilon`: *estimated from the data* · protein `matrix`: BLOSUM45 (also 50, 62, 80, 90) · `consistency_iters`, `refine_iters`: *set by the compute level* |
+| Built-in | compute level `effort`: med · gap model `gaps`: trained (or estimated, the aligner of 0.5.17) · gap open probability `delta`: *set by the gap model* · gap extension probability `epsilon`: *set by the gap model* · protein `matrix`: BLOSUM45 (also 50, 62, 80, 90) · `consistency_iters`, `refine_iters`: *set by the compute level* · sequence `weights`: off |
 | MAFFT | `strategy`: auto (L-INS-i, G-INS-i, E-INS-i, FFT-NS-2) · `op`: 1.53 · `ep`: 0.0 · local-pair `lop`: −2.0 and `lep`: 0.1 (used by L-INS-i and E-INS-i) · `maxiterate`: *set by the strategy* · protein `matrix`: BLOSUM62 (30, 45, 80, JTT, transmembrane) · DNA `kimura`: 200 PAM (20, 1) |
 | MUSCLE 5 | `algorithm`: align (or super5) · guide-tree `perm`: none (abc, acb, bca) · `perturb` seed: 0 = none. MUSCLE 5 has no gap penalties on its command line. |
 | Clustal Omega | combined `iterations`: 0 · `full` distance matrix: off · `max_guidetree_iterations`, `max_hmm_iterations`: *same as iterations*. Clustal Omega aligns profile HMMs and has no gap penalties to set. |
@@ -60,8 +60,9 @@ inner engine's parameters.
 
 !!! note "Aligner agreement with no external tools"
     If fewer than two engines are installed, the **Aligner agreement** track falls back to three
-    gap regimes of the built-in aligner — gap-open probability 0.005 (*rare gaps*), 0.03
-    (*default*) and 0.1 (*frequent gaps*) — which disagree precisely in the hard regions.
+    gap regimes of the built-in aligner — short-gap open probability 0.005 (*rare gaps*), 0.03
+    (*default*) and 0.1 (*frequent gaps*), each with the trained long-gap states — which
+    disagree precisely in the hard regions.
 
 ## File formats
 

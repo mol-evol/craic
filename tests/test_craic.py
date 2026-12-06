@@ -62,6 +62,59 @@ def test_rust_matches_numpy():
         assert np.abs(R - N).max() < 1e-9
 
 
+# The five-state pair-HMM: a second pair of gap states for long gaps.
+@pytest.mark.skipif(not accel.HAVE_RUST, reason="Rust core not built")
+def test_dual_gap_rust_matches_numpy():
+    rng = np.random.default_rng(1)
+    for kind in ("dna", "protein"):
+        m = accel.emission_model(kind)
+        alpha = list(m.symbols[:-1])
+        a = m.encode("".join(rng.choice(alpha, 23)))
+        b = m.encode("".join(rng.choice(alpha, 29)))
+        R = np.array(accel._rust.pair_posteriors_dual(
+            list(a), list(b), m.k, list(m.joint.ravel()), list(m.bg), 0.02, 0.4, 0.005, 0.9)[0]
+        ).reshape(23, 29)
+        N = accel._pp_numpy_dual(a, b, m.k, m.joint.ravel(), m.bg, 0.02, 0.4, 0.005, 0.9)
+        assert np.abs(R - N).max() < 1e-9
+
+
+def test_a_core_built_before_long_gaps_falls_back_to_numpy_with_a_warning(monkeypatch):
+    m = accel.emission_model("dna")
+    s, t = "ACGTTGCAACGT", "ACGTCAACGTT"
+    want = accel._pp_numpy_dual(m.encode(s), m.encode(t), m.k, m.joint.ravel(), m.bg,
+                                0.02, 0.4, 0.005, 0.9)
+    monkeypatch.setattr(accel, "HAVE_RUST", True)       # a core is present ...
+    monkeypatch.setattr(accel, "HAVE_DUAL", False)      # ... but an old one
+    monkeypatch.setattr(accel, "_warned_dual", False)
+    with pytest.warns(RuntimeWarning, match="rebuild"):
+        got = accel.posterior_matrix(s, t, m, 0.02, 0.4, delta2=0.005, epsilon2=0.9)
+    assert np.allclose(got, want)
+
+
+def test_dual_gap_model_without_long_gaps_is_the_three_state_model():
+    m = accel.emission_model("dna")
+    s, t = "ACGTTGCAACGTAGCTAGCT", "ACGTTCAACGTAGCTTAGCT"
+    three = accel.posterior_matrix(s, t, m, 0.02, 0.5)
+    assert np.array_equal(accel.posterior_matrix(s, t, m, 0.02, 0.5, delta2=0.0), three)
+    near = accel.posterior_matrix(s, t, m, 0.02, 0.5, delta2=1e-12, epsilon2=0.9)
+    assert np.abs(near - three).max() < 1e-6
+
+
+def test_dual_gap_model_places_a_long_insertion():
+    # one long insertion: a long-gap state makes it cheap enough that the
+    # flanking residues stay aligned
+    m = accel.emission_model("dna")
+    left, right = "ACGTTGCAAGCTTGCA", "TTGACCGTAGGCATGC"
+    s, t = left + right, left + "GGGGGGGGGGGGGGGGGGGGGGGG" + right
+    P = accel.posterior_matrix(s, t, m, 0.02, 0.4, delta2=0.005, epsilon2=0.95)
+    assert P.max() <= 1.0 + 1e-12
+    assert np.all(P.sum(axis=1) <= 1.0 + 1e-9)
+    tail = [P[len(left) + i, len(left) + 24 + i] for i in range(len(right))]
+    assert min(tail) > 0.5
+    with pytest.raises(ValueError):
+        accel.posterior_matrix(s, t, m, 0.3, 0.4, delta2=0.25, epsilon2=0.9)
+
+
 def test_blosum_bit_scales_are_right():
     """Every divisor in ``_BLOSUM_SCALE`` must be the one the matrix was built with.
 
@@ -996,6 +1049,172 @@ def test_refinement_never_lowers_the_objective():
     s0 = progressive._sp_posterior_score(start, post)
     refined = progressive._refine([t for t in start], post, 15, np.random.default_rng(0))
     assert progressive._sp_posterior_score(refined, post) >= s0 - 1e-6
+
+
+# --- sequence weights in the built-in aligner -------------------------------- #
+
+def test_tree_weights_count_a_cluster_of_close_relatives_about_once():
+    from craic import progressive
+
+    D = np.array([[0.00, 0.01, 0.01, 0.80],
+                  [0.01, 0.00, 0.01, 0.80],
+                  [0.01, 0.01, 0.00, 0.80],
+                  [0.80, 0.80, 0.80, 0.00]])
+    w = progressive.tree_weights(D)
+    assert w.mean() == pytest.approx(1.0)
+    assert w[0] == pytest.approx(w[1]) and w[1] == pytest.approx(w[2])
+    assert w[3] > 2.5 * w[0]                     # the outsider outweighs each clone
+
+
+def test_tree_weights_are_equal_for_equidistant_sequences():
+    from craic import progressive
+
+    D = np.full((5, 5), 0.4)
+    np.fill_diagonal(D, 0.0)
+    assert np.allclose(progressive.tree_weights(D), 1.0)
+
+
+def test_weighted_consistency_with_equal_weights_is_the_plain_transform():
+    from craic import progressive, accel
+
+    _, recs = _ambiguous_dataset()
+    seqs = [s for _, s in recs]
+    n = len(seqs)
+    raw = progressive._all_pairs_posteriors(seqs, accel.emission_model("dna"), 0.02, 0.5)
+    plain = progressive.consistency_transform(dict(raw), n, 2)
+    weighted = progressive.consistency_transform(dict(raw), n, 2, weights=np.ones(n))
+    for k in plain:
+        assert np.allclose(plain[k], weighted[k])
+
+
+def test_weighted_alignment_keeps_every_residue_and_the_unweighted_default():
+    from craic import progressive
+
+    _, recs = _ambiguous_dataset()
+    recs = recs + [("clone1", recs[0][1]), ("clone2", recs[0][1])]   # a cluster
+    for effort in ("min", "med", "max"):
+        aln = progressive.align(recs, Alphabet.DNA, effort=effort, weights=True)
+        assert len({len(r) for r in aln.rows}) == 1
+        assert [r.replace("-", "") for r in aln.rows] == [s for _, s in recs]
+    plain = progressive.align(recs, Alphabet.DNA, effort="med")
+    assert progressive.align(recs, Alphabet.DNA, effort="med", weights=False).rows == plain.rows
+
+
+# --- pair-by-pair parameters in the built-in aligner ------------------------- #
+
+def test_pairwise_parameters_follow_each_pairs_divergence():
+    from craic import progressive
+
+    close = "ACGTACGTAACCGGTTACGTACGTAACCGGTT"
+    rows = {0: close, 1: close[:-2] + "AA", 2: "TGCATGCATTGGCCAATGCATGCATTGGCCAA"}
+    params = progressive._pairwise_parameters(rows, "dna", None, 0.02, 0.5)
+    assert set(params) == {(0, 1), (0, 2), (1, 2)}
+    m_close, d_close, _ = params[(0, 1)]
+    m_far, d_far, _ = params[(0, 2)]
+    # the close pair is modelled as closer: more emission mass on identities
+    assert np.trace(m_close.joint) > np.trace(m_far.joint)
+    assert 0.0 < d_close < 0.5 and 0.0 < d_far < 0.5
+
+
+def test_pairwise_alignment_keeps_every_residue_and_the_shared_default():
+    from craic import progressive
+
+    _, recs = _ambiguous_dataset()
+    for effort in ("min", "med", "max"):
+        aln = progressive.align(recs, Alphabet.DNA, effort=effort, pairwise=True)
+        assert len({len(r) for r in aln.rows}) == 1
+        assert [r.replace("-", "") for r in aln.rows] == [s for _, s in recs]
+    plain = progressive.align(recs, Alphabet.DNA, effort="med")
+    assert progressive.align(recs, Alphabet.DNA, effort="med", pairwise=False).rows == plain.rows
+
+
+def test_long_gap_alignment_keeps_every_residue_and_the_three_state_default():
+    from craic import progressive
+
+    _, recs = _ambiguous_dataset()
+    for effort in ("min", "med", "max"):
+        for pairwise in (False, True):
+            aln = progressive.align(recs, Alphabet.DNA, effort=effort, pairwise=pairwise,
+                                    long_gaps=(0.005, 0.9))
+            assert len({len(r) for r in aln.rows}) == 1
+            assert [r.replace("-", "") for r in aln.rows] == [s for _, s in recs]
+    plain = progressive.align(recs, Alphabet.DNA, effort="med")
+    assert progressive.align(recs, Alphabet.DNA, effort="med", long_gaps=None).rows == plain.rows
+
+
+def test_trained_gaps_trust_the_estimate_only_for_close_protein_families():
+    from craic import progressive
+
+    t = progressive.TRAINED_GAPS["protein"]
+    lo, hi = t["trust"]
+    far = progressive._trained_gaps("protein", lo - 0.05, 0.20)
+    near = progressive._trained_gaps("protein", hi + 0.05, 0.20)
+    mid = progressive._trained_gaps("protein", (lo + hi) / 2, 0.20)
+    assert far[0] == pytest.approx(t["delta"])            # distant: the trained value
+    assert near[0] == pytest.approx(0.20)                 # close: the family's estimate
+    assert t["delta"] < mid[0] < 0.20                     # in between: a blend
+    assert far[1] == near[1] == t["epsilon"]
+    assert far[2] == tuple(t["long"])
+    dna = progressive.TRAINED_GAPS["dna"]
+    assert progressive._trained_gaps("dna", 0.95, 0.20)[0] == pytest.approx(dna["delta"])
+
+
+def test_trained_gap_alignment_keeps_every_residue():
+    from craic import progressive
+
+    _, recs = _ambiguous_dataset()
+    for effort in ("min", "med", "max"):
+        aln = progressive.align(recs, Alphabet.DNA, effort=effort, gaps="trained")
+        assert len({len(r) for r in aln.rows}) == 1
+        assert [r.replace("-", "") for r in aln.rows] == [s for _, s in recs]
+
+
+def test_stability_does_not_follow_the_compute_levels(monkeypatch):
+    """The stability score re-aligns with fixed settings: improving the levels
+    users align with must not change a published score."""
+    from craic import progressive
+
+    aln, _ = _ambiguous_dataset()
+    before = reliability.perturbation(aln, n_replicates=4, seed=3)
+    for level in list(progressive._EFFORT):
+        monkeypatch.setitem(progressive._EFFORT, level, dict(
+            progressive._EFFORT[level], gaps="trained", long_gaps=(0.01, 0.92),
+            pairwise=True, weights=True))
+    after = reliability.perturbation(aln, n_replicates=4, seed=3)
+    assert np.array_equal(np.nan_to_num(before[1], nan=-1), np.nan_to_num(after[1], nan=-1))
+
+
+def test_a_level_can_turn_the_new_options_on(monkeypatch):
+    from craic import progressive
+
+    _, recs = _ambiguous_dataset()
+    monkeypatch.setitem(progressive._EFFORT, "med", {
+        "consistency_iters": 2, "refine_iters": 0, "guide": "posterior"})
+    plain = progressive.align(recs, Alphabet.DNA, effort="med")      # a level without them
+    monkeypatch.setitem(progressive._EFFORT, "med", dict(
+        progressive._EFFORT["med"], gaps="trained"))
+    assert progressive.align(recs, Alphabet.DNA, effort="med").rows == \
+        progressive.align(recs, Alphabet.DNA, effort="med", gaps="trained").rows
+    # and an explicit argument still wins over the level
+    assert progressive.align(recs, Alphabet.DNA, effort="med", gaps="estimate",
+                             long_gaps=False).rows == plain.rows
+
+
+def test_builtin_engine_offers_the_gap_model_and_weights():
+    from craic import progressive
+
+    keys = {p.key: p for p in BuiltinProgressive().parameters()}
+    assert keys["gaps"].choices == ["trained", "estimated"] and keys["gaps"].default == "trained"
+    assert keys["weights"].kind == "bool" and keys["weights"].default is False
+    _, recs = _ambiguous_dataset()
+    eng = BuiltinProgressive()
+    # "estimated" is the 0.5.17 aligner at every level
+    for level in ("min", "med", "max"):
+        assert eng.align(recs, Alphabet.DNA, effort=level, gaps="estimated").rows == \
+            progressive.align(recs, Alphabet.DNA, effort=level, gaps="estimate",
+                              long_gaps=False, pairwise=False).rows
+    assert eng.align(recs, Alphabet.DNA, effort="med", weights=True).rows == \
+        progressive.align(recs, Alphabet.DNA, effort="med", weights=True).rows
 
 
 # --- model-free trimming (Gblocks / trimAl / MSA_trimmer) + outliers --------- #

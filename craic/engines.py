@@ -149,14 +149,22 @@ class BuiltinProgressive(AlignerEngine):
 
     def align(self, records, alphabet, effort: Optional[str] = None, consistency_iters=None,
               refine_iters=None, delta=None, epsilon=None, matrix=None,
-              estimate: bool = True, progress=None, cancelled=None, **opts):
+              estimate: bool = True, progress=None, cancelled=None,
+              gaps: str = "trained", weights: bool = False, **opts):
         effort = self.benchmark_effort if effort is None else effort
+        # "estimated" is the aligner of 0.5.17: gap probabilities estimated from
+        # the pilot alone, three states, one set of parameters for every pair.
+        legacy = gaps == "estimated"
         return progressive.align(records, alphabet, effort=effort, delta=delta,
                                  epsilon=epsilon, matrix=matrix, estimate=estimate,
                                  consistency_iters=consistency_iters,
                                  refine_iters=refine_iters,
                                  consistency_mem_gb=self.consistency_mem_gb,
-                                 progress=progress, cancelled=cancelled)
+                                 progress=progress, cancelled=cancelled,
+                                 gaps="estimate" if legacy else None,
+                                 long_gaps=False if legacy else None,
+                                 pairwise=False if legacy else None,
+                                 weights=bool(weights))
 
     def parameters(self):
         return [
@@ -164,16 +172,24 @@ class BuiltinProgressive(AlignerEngine):
                   help="min = fast streaming posterior decoding (scales to large "
                        "alignments); med = consistency transformation + posterior "
                        "guide tree (default, most accurate per unit time); "
-                       "max = also runs iterative refinement (slower)."),
+                       "max = also runs iterative refinement and gives each pair of "
+                       "sequences its own parameters (slower)."),
+            Param("gaps", "Gap model", "choice", "trained", ["trained", "estimated"],
+                  help="trained = short and long gaps, with gap probabilities chosen "
+                       "for accuracy on reference alignments, adjusted to the data "
+                       "for closely related proteins; estimated = one kind of gap, "
+                       "with probabilities estimated from a quick pilot alignment "
+                       "(the aligner of CRAIC 0.5.17 and earlier). The gap-open and "
+                       "gap-extension values below, if set, override either."),
             Param("delta", "Gap open probability (δ)", "float", None, lo=0.0001, hi=0.49,
-                  blank="estimated from the data",
-                  help="Pair-HMM probability of opening a gap. Higher means gaps are "
-                       "cheaper, so more and shorter gaps. Blank estimates it from a "
-                       "quick pilot alignment."),
+                  blank="set by the gap model",
+                  help="Pair-HMM probability of opening a (short) gap. Higher means "
+                       "gaps are cheaper, so more and shorter gaps. Blank leaves it "
+                       "to the gap model above."),
             Param("epsilon", "Gap extension probability (ε)", "float", None, lo=0.0, hi=0.99,
-                  blank="estimated from the data",
-                  help="Pair-HMM probability that a gap continues. Higher means "
-                       "longer gaps. Blank estimates it from a quick pilot alignment."),
+                  blank="set by the gap model",
+                  help="Pair-HMM probability that a (short) gap continues. Higher "
+                       "means longer gaps. Blank leaves it to the gap model above."),
             Param("matrix", "Protein matrix", "choice", accel.PROTEIN_MATRIX,
                   list(accel.PROTEIN_MATRICES), alphabet="protein",
                   help="Substitution matrix behind the protein emission model. "
@@ -186,6 +202,11 @@ class BuiltinProgressive(AlignerEngine):
                   blank="set by the compute level",
                   help="Rounds of iterative refinement after the progressive "
                        "alignment. Needs consistency to be on."),
+            Param("weights", "Sequence weights", "bool", False,
+                  help="Down-weight clusters of close relatives (ClustalW's tree "
+                       "weights) in the consistency transformation, the profile "
+                       "merges and the refinement. Off by default: on the reference "
+                       "benchmarks it made alignments slightly worse."),
         ]
 
 

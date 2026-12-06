@@ -85,6 +85,29 @@ genuinely hard family is unreliable everywhere, which is true and useless. The
 library defaults (δ = 0.02, ε = 0.5) apply only when there is no alignment to
 estimate from.
 
+### The aligner's gap model
+
+The two scores are computed under the three-state model above, with parameters
+estimated from the alignment being scored. The built-in **aligner** uses a
+richer model. It adds a second pair of gap states, **X₂** and **Y₂**, for long
+gaps (open δ₂, extend ε₂), so that M → M is 1 − 2δ − 2δ₂: the five-state model of
+ProbCons. One affine gap cost has to choose between making long gaps too
+expensive and short ones too cheap, and two gap classes need not.
+
+Its gap probabilities are not simply estimated. A pilot alignment made under
+default parameters is unreliable for distant sequences, and gap rates read off
+it are then mostly noise. So the aligner uses values trained for accuracy on
+reference alignments (`progressive.TRAINED_GAPS`: short δ = 0.04, ε = 0.6; long
+δ₂ = 0.01, ε₂ = 0.92), and for protein it trusts the pilot's estimate of δ in
+proportion to the pilot's identity: not at all below 25%, fully above 45%. For a
+closely related family the estimate reflects a real indel rate and is kept.
+Estimates from DNA pilots were worse than the trained value at every divergence
+tested, so DNA uses the trained value alone. At the *max* compute level each
+pair of sequences also gets its own emission model and gap probabilities, from
+its own identity and gaps in the pilot, shrunk toward the family's. How these
+were chosen, and on what data, is in
+[Validation](validation.md#the-built-in-aligner).
+
 ### Forward–backward
 
 The posterior is obtained by forward–backward **in log space**, using the

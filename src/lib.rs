@@ -2,7 +2,8 @@
 //!
 //! A single, biology-agnostic primitive lives here: posterior "match"
 //! probabilities from a 3-state pair-HMM (match / insert / delete with affine
-//! gaps), computed by forward-backward in log space. Everything the workbench
+//! gaps), or from the 5-state model with a second pair of gap states for long
+//! gaps, computed by forward-backward in log space. Everything the workbench
 //! needs about alignment uncertainty is derived from this matrix in Python:
 //!   * the posterior explorer renders it directly,
 //!   * column reliability = the mean posterior over a column's asserted pairs,
@@ -162,6 +163,158 @@ fn pair_posteriors(
             for j in 1..=n {
                 let v = fm[i * w + j] + bm[i * w + j] - z;
                 let p = v.exp();
+                post[(i - 1) * n + (j - 1)] = if p > 1.0 { 1.0 } else { p };
+            }
+        }
+        (post, m, n)
+    }))
+}
+
+/// Forward-backward posterior decoding of a five-state pair-HMM: match plus
+/// two pairs of gap states, one for short gaps (`delta`, `epsilon`) and one for
+/// long ones (`delta2`, `epsilon2`), as in ProbCons. A single affine gap cost
+/// must choose between penalising long gaps too much and opening short ones too
+/// freely; two gap classes need not.
+///
+/// Returns (flat posterior matrix of shape m*n, m, n), like `pair_posteriors`.
+#[pyfunction]
+#[pyo3(signature = (a, b, k, joint, bg, delta, epsilon, delta2, epsilon2))]
+#[allow(clippy::too_many_arguments)]
+fn pair_posteriors_dual(
+    py: Python<'_>,
+    a: Vec<usize>,
+    b: Vec<usize>,
+    k: usize,
+    joint: Vec<f64>,
+    bg: Vec<f64>,
+    delta: f64,
+    epsilon: f64,
+    delta2: f64,
+    epsilon2: f64,
+) -> PyResult<(Vec<f64>, usize, usize)> {
+    if !(delta > 0.0 && delta2 > 0.0 && 2.0 * (delta + delta2) < 1.0) {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "delta and delta2 must be positive with 2*(delta + delta2) < 1; got {delta}, {delta2}"
+        )));
+    }
+    if !(epsilon >= 0.0 && epsilon < 1.0 && epsilon2 >= 0.0 && epsilon2 < 1.0) {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "epsilon and epsilon2 must be in [0, 1); got {epsilon}, {epsilon2}"
+        )));
+    }
+
+    Ok(py.allow_threads(move || {
+        let m = a.len();
+        let n = b.len();
+        let w = n + 1;
+        let ljoint: Vec<f64> = joint.iter().map(|v| v.max(1e-300).ln()).collect();
+        let lbg: Vec<f64> = bg.iter().map(|v| v.max(1e-300).ln()).collect();
+
+        let ld1 = delta.ln();
+        let le1 = epsilon.ln();
+        let lgm1 = (1.0 - epsilon).ln();
+        let ld2 = delta2.ln();
+        let le2 = epsilon2.ln();
+        let lgm2 = (1.0 - epsilon2).ln();
+        let lmm = (1.0 - 2.0 * delta - 2.0 * delta2).ln();
+
+        let size = (m + 1) * w;
+        let mut fm = vec![NEG_INF; size];
+        let mut fi1 = vec![NEG_INF; size];
+        let mut fd1 = vec![NEG_INF; size];
+        let mut fi2 = vec![NEG_INF; size];
+        let mut fd2 = vec![NEG_INF; size];
+        fm[0] = 0.0;
+
+        for i in 0..=m {
+            for j in 0..=n {
+                if i == 0 && j == 0 {
+                    continue;
+                }
+                let idx = i * w + j;
+                if i > 0 && j > 0 {
+                    let e = ljoint[a[i - 1] * k + b[j - 1]];
+                    let p = (i - 1) * w + (j - 1);
+                    fm[idx] = e + lse2(
+                        lse3(fm[p] + lmm, fi1[p] + lgm1, fd1[p] + lgm1),
+                        lse2(fi2[p] + lgm2, fd2[p] + lgm2),
+                    );
+                }
+                if i > 0 {
+                    let e = lbg[a[i - 1]];
+                    let p = (i - 1) * w + j;
+                    fi1[idx] = e + lse2(fm[p] + ld1, fi1[p] + le1);
+                    fi2[idx] = e + lse2(fm[p] + ld2, fi2[p] + le2);
+                }
+                if j > 0 {
+                    let e = lbg[b[j - 1]];
+                    let p = i * w + (j - 1);
+                    fd1[idx] = e + lse2(fm[p] + ld1, fd1[p] + le1);
+                    fd2[idx] = e + lse2(fm[p] + ld2, fd2[p] + le2);
+                }
+            }
+        }
+        let last = m * w + n;
+        let z = lse2(lse3(fm[last], fi1[last], fd1[last]), lse2(fi2[last], fd2[last]));
+
+        let mut bm = vec![NEG_INF; size];
+        let mut bi1 = vec![NEG_INF; size];
+        let mut bd1 = vec![NEG_INF; size];
+        let mut bi2 = vec![NEG_INF; size];
+        let mut bd2 = vec![NEG_INF; size];
+        bm[last] = 0.0;
+        bi1[last] = 0.0;
+        bd1[last] = 0.0;
+        bi2[last] = 0.0;
+        bd2[last] = 0.0;
+
+        for i in (0..=m).rev() {
+            for j in (0..=n).rev() {
+                if i == m && j == n {
+                    continue;
+                }
+                let idx = i * w + j;
+                let mut sm = NEG_INF;
+                let mut si1 = NEG_INF;
+                let mut sd1 = NEG_INF;
+                let mut si2 = NEG_INF;
+                let mut sd2 = NEG_INF;
+                if i < m && j < n {
+                    let t = bm[(i + 1) * w + (j + 1)] + ljoint[a[i] * k + b[j]];
+                    sm = lse2(sm, t + lmm);
+                    si1 = lse2(si1, t + lgm1);
+                    sd1 = lse2(sd1, t + lgm1);
+                    si2 = lse2(si2, t + lgm2);
+                    sd2 = lse2(sd2, t + lgm2);
+                }
+                if i < m {
+                    let e = lbg[a[i]];
+                    let t1 = bi1[(i + 1) * w + j] + e;
+                    let t2 = bi2[(i + 1) * w + j] + e;
+                    sm = lse3(sm, t1 + ld1, t2 + ld2);
+                    si1 = lse2(si1, t1 + le1);
+                    si2 = lse2(si2, t2 + le2);
+                }
+                if j < n {
+                    let e = lbg[b[j]];
+                    let t1 = bd1[i * w + (j + 1)] + e;
+                    let t2 = bd2[i * w + (j + 1)] + e;
+                    sm = lse3(sm, t1 + ld1, t2 + ld2);
+                    sd1 = lse2(sd1, t1 + le1);
+                    sd2 = lse2(sd2, t2 + le2);
+                }
+                bm[idx] = sm;
+                bi1[idx] = si1;
+                bd1[idx] = sd1;
+                bi2[idx] = si2;
+                bd2[idx] = sd2;
+            }
+        }
+
+        let mut post = vec![0.0f64; m * n];
+        for i in 1..=m {
+            for j in 1..=n {
+                let p = (fm[i * w + j] + bm[i * w + j] - z).exp();
                 post[(i - 1) * n + (j - 1)] = if p > 1.0 { 1.0 } else { p };
             }
         }
@@ -341,6 +494,7 @@ fn mea_align(
 #[pymodule]
 fn _accel(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(pair_posteriors, m)?)?;
+    m.add_function(wrap_pyfunction!(pair_posteriors_dual, m)?)?;
     m.add_function(wrap_pyfunction!(gotoh_align, m)?)?;
     m.add_function(wrap_pyfunction!(mea_align, m)?)?;
     m.add("__doc__", "CRAIC acceleration core (pair-HMM posteriors + Gotoh / MEA aligners).")?;

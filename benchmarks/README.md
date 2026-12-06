@@ -186,6 +186,52 @@ and prints its statistics (it needs matplotlib and scipy):
 python benchmarks/figure2.py bali_trees_mafft.csv --out figure2.png   # or .svg / .pdf
 ```
 
+## The built-in aligner (`tune_aligner.py`)
+
+How the built-in aligner of 0.5.18 was chosen and tested. `tune_aligner.py`
+aligns every family of a set with named configurations (the aligner of 0.5.17,
+the three levels of 0.5.18, three options tried at the *max* level, and the
+external programs) and scores each alignment against the reference. The
+results are `results/aligner_tuning.csv`; the configurations are listed at the
+top of the script.
+
+The choice was made on development sets only: SABRE and OXBench from
+[drive5's benchmark collection](https://www.drive5.com/bench/) (unpacked as
+`bench1.0`), and AliSim replicates 10 to 12 of the grid used by
+`compare_scores.py`. BAliBASE and AliSim replicates 0 to 9, which are the
+datasets of the paper's Table 1, were run only afterwards. To make the AliSim
+replicates (needs `iqtree3`; replicates 0 to 9 come out identical to
+those `compare_scores.py` made):
+
+```bash
+python -c "import os, sys; sys.path.insert(0, 'benchmarks'); import compare_scores as C
+for t in ('aa', 'nuc'): list(C.alisim_datasets(t, 16, 300, 13, os.path.abspath('alisim_' + t)))"
+```
+
+Then, with `L="0.5.17-min 0.5.17-med 0.5.17-max min med max"` and
+`X="max-no-pairwise max-weights max-more-work"`:
+
+```bash
+python benchmarks/tune_aligner.py reference bench1.0/sabre/ref --set-name sabre \
+    --configs $L $X -o aligner_tuning.csv
+python benchmarks/tune_aligner.py reference bench1.0/ox/ref --set-name oxbench --max-seqs 25 \
+    --configs $L $X -o aligner_tuning.csv
+python benchmarks/tune_aligner.py simulated alisim_aa --set-name alisim-protein-dev \
+    --only 'rep1[0-2]$' --configs $L $X -o aligner_tuning.csv
+python benchmarks/tune_aligner.py simulated alisim_nuc --seqtype dna --set-name alisim-dna-dev \
+    --only 'rep1[0-2]$' --configs $L $X -o aligner_tuning.csv
+# held out
+python benchmarks/tune_aligner.py balibase bb3_release --bali-score ./bali_score \
+    --set-name balibase --configs $L -o aligner_tuning.csv
+python benchmarks/tune_aligner.py simulated alisim_aa --set-name alisim-protein \
+    --only 'rep[0-9]$' --configs $L mafft muscle probcons clustalo -o aligner_tuning.csv
+python benchmarks/tune_aligner.py simulated alisim_nuc --seqtype dna --set-name alisim-dna \
+    --only 'rep[0-9]$' --configs $L mafft muscle clustalo -o aligner_tuning.csv
+```
+
+A rerun skips the rows already in the output, so an interrupted run can be
+restarted with the same command.
+
 ## Five reliability scores on the same alignments (`compare_scores.py`)
 
 The paper's Table 1 asks how CRAIC's two scores compare with the published

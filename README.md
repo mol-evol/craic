@@ -259,15 +259,16 @@ pytest tests          # core tests; GUI smoke tests run if PySide6 is importable
   codons as `X` (a frameshift flag) rather than modelling frameshifts the way MACSE does.
 - Masking removes columns at nucleotide granularity and drops the coding annotation;
   codon-respecting masking is a natural next step.
-- The built-in aligner does genuine ProbCons-style posterior decoding (data-estimated
-  parameters, a posterior-derived guide tree, the consistency transformation, and
-  maximum-expected-accuracy), with a min/med/max compute level and automatic streaming for large
-  families (bounded memory); it is meant to always be available, not to out-perform MAFFT, so for
-  production alignments wire in an external engine. One departure from ProbCons
-  worth knowing: for protein data a single matrix is used regardless of the
-  estimated divergence. That matrix is BLOSUM45 rather than the more usual
-  BLOSUM62, because it measured better on BAliBASE core blocks at both
-  divergence levels tested (see [Validation](docs/validation.md)).
+- The built-in aligner does genuine ProbCons-style posterior decoding (short and
+  long gaps with trained gap probabilities, a posterior-derived guide tree, the
+  consistency transformation, and maximum-expected-accuracy), with a min/med/max
+  compute level and automatic streaming for large families (bounded memory). On
+  BAliBASE its *max* level scores as ProbCons does and is not measurably behind
+  MUSCLE; it has been tested on families of up to 34 sequences (see
+  [Validation](docs/validation.md#the-built-in-aligner)). For protein data a
+  single matrix is used regardless of divergence. That matrix is BLOSUM45 rather
+  than the more usual BLOSUM62, because it measured better on BAliBASE core blocks
+  at both divergence levels tested.
 - The consistency transformation is exact whenever it fits in memory. For
   families too large for that, CRAIC can **sparsify** it if SciPy is installed
   (`pip install craic-msa[speed]`), thresholding posteriors at 0.01 as ProbCons

@@ -357,7 +357,10 @@ def perturbation(
                 alphabet, model=model,
                 delta=deltas[i % len(deltas)], epsilon=est_epsilon,
                 estimate=False, consistency_iters=0, guide_seed=seed + i + 1,
-                cancelled=cancelled, tick=tick)
+                cancelled=cancelled, tick=tick,
+                # pinned, so that improving the compute levels users align
+                # with cannot change the stability score
+                gaps="estimate", long_gaps=False, pairwise=False, weights=False)
             if tails:
                 alt = Alignment(list(alt.ids), [r[::-1] for r in alt.rows], alt.alphabet)
             alts.append(alt)

@@ -69,38 +69,44 @@ These are the numbers comparable with published BAliBASE tables.
 | aligner | SP | TC |
 |---|---|---|
 | MUSCLE 5.1 | 0.856 ± 0.012 | 0.712 ± 0.020 |
+| CRAIC built-in | 0.851 ± 0.013 | 0.705 ± 0.021 |
 | ProbCons 1.12 | 0.850 ± 0.013 | 0.705 ± 0.021 |
-| CRAIC built-in | 0.830 ± 0.014 | 0.676 ± 0.022 |
+| CRAIC built-in, 0.5.17 | 0.830 ± 0.014 | 0.676 ± 0.022 |
 | MAFFT 7.505 | 0.818 ± 0.016 | 0.667 ± 0.022 |
 | Clustal Omega 1.2.4 | 0.766 ± 0.018 | 0.593 ± 0.024 |
 | ClustalW 2.1 | 0.743 ± 0.017 | 0.551 ± 0.025 |
 | PRANK v.170427 | 0.714 ± 0.018 | 0.506 ± 0.023 |
 
-Paired Wilcoxon tests against the built-in engine, on SP:
+Both CRAIC rows are the engine at its *max* compute level; the first is the
+current aligner, the second the aligner of 0.5.17 (see
+[The built-in aligner](#the-built-in-aligner) for what changed). Paired Wilcoxon
+tests against the current built-in engine, on SP:
 
 | aligner | difference | better / worse | p |
 |---|---|---|---|
-| MUSCLE | +0.025 | 106 / 42 | 9.7 × 10⁻⁹ |
-| ProbCons | +0.020 | 97 / 52 | 2.5 × 10⁻⁵ |
-| MAFFT | −0.013 | 60 / 94 | 0.045 |
-| Clustal Omega | −0.064 | 31 / 131 | 1.2 × 10⁻¹³ |
-| ClustalW | −0.088 | 21 / 139 | 6.5 × 10⁻²¹ |
-| PRANK | −0.117 | 5 / 157 | 1.1 × 10⁻²⁷ |
+| MUSCLE | +0.005 | 81 / 65 | 0.11 |
+| ProbCons | −0.001 | 68 / 72 | 0.99 |
+| CRAIC built-in, 0.5.17 | −0.021 | 41 / 90 | 3.0 × 10⁻⁸ |
+| MAFFT | −0.033 | 40 / 114 | 1.3 × 10⁻⁸ |
+| Clustal Omega | −0.084 | 20 / 139 | 8.5 × 10⁻²² |
+| ClustalW | −0.108 | 15 / 143 | 5.4 × 10⁻²⁴ |
+| PRANK | −0.137 | 1 / 161 | 6.5 × 10⁻²⁸ |
 
 Four things in that table are worth drawing out.
 
 **ProbCons is there on purpose.** CRAIC's built-in engine follows ProbCons's
 method, so a table reporting it against MAFFT and MUSCLE alone would invite the
 reader to conclude that posterior-consistency alignment is the weaker approach.
-ProbCons itself scores 0.020 above the built-in engine, so most of that
-difference is this implementation rather than the method — the built-in engine
-estimates its pair-HMM parameters per dataset where ProbCons EM-trains them once,
-and that is the substantive remaining difference between them.
+The engine of 0.5.17 scored 0.020 below ProbCons. It estimated its pair-HMM
+parameters from each dataset and had one kind of gap, where ProbCons trains its
+parameters once and has two. With a trained gap model and long-gap states the
+built-in engine now scores as ProbCons does (0.851 against 0.850, p = 0.99), so
+the difference was the parameters, not the method.
 
-**The built-in engine is slightly ahead of MAFFT here** (by 0.013, p = 0.045). It is
-behind MUSCLE and ProbCons, ahead of Clustal Omega, and the ordering is not
-uniform across the sets: it is fourth on BB11 and BB12 and third on BBS1, where
-it beats MAFFT by 0.043. Per-set figures are in the
+**The built-in engine is level with MUSCLE and ahead of MAFFT** (by 0.033,
+p = 1.3 × 10⁻⁸). MUSCLE's lead of 0.005 is not significant (p = 0.11). The
+ordering is not uniform across the sets: the built-in engine is second on BB11,
+behind MUSCLE, and first of the seven on BB12. Per-set figures are in the
 [supplementary tables](#per-set-accuracy).
 
 !!! note "PRANK was re-run in 0.5.10"
@@ -130,12 +136,98 @@ workbench offers would be a selection the reader could not see.
 |---|---|---|---|
 | | n=38 | n=43 | n=82 |
 | MUSCLE | 0.685 | 0.942 | 0.889 |
+| CRAIC built-in | 0.672 | 0.943 | 0.885 |
 | ProbCons | 0.670 | 0.941 | 0.886 |
-| CRAIC built-in | 0.625 | 0.926 | 0.875 |
+| CRAIC built-in, 0.5.17 | 0.625 | 0.926 | 0.875 |
 | MAFFT | 0.651 | 0.938 | 0.832 |
 | Clustal Omega | 0.590 | 0.905 | 0.775 |
 | ClustalW | 0.501 | 0.864 | 0.792 |
 | PRANK | 0.490 | 0.851 | 0.745 |
+
+### The built-in aligner
+
+Up to 0.5.17 the built-in engine estimated its gap probabilities from a quick
+pilot alignment and had one kind of gap. It now has short and long gaps, a gap
+model trained on reference alignments, and at the *max* level parameters for
+each pair of sequences ([Concepts](concepts.md#the-built-in-progressive-aligner)).
+The CRAIC rows in the tables above are the *max* level, then and now; the engine
+setting **Gap model: estimated** still gives the aligner of 0.5.17, exactly.
+
+**How it was chosen.** Every candidate was compared on development sets that no
+table on this page uses: SABRE (423 sets) and OXBench (375 sets of up to 25
+sequences) from Robert Edgar's benchmark collection
+([drive5.com/bench](https://www.drive5.com/bench/)), scored over their core
+regions as `qscore` scores them, and 72 datasets simulated with AliSim over the
+grid of the five-method comparison below (replicates 10 to 12, which that
+comparison does not use). Only once the choice was made were BAliBASE and the
+AliSim sets of the comparison run. The script is `benchmarks/tune_aligner.py` and
+every result is in `benchmarks/results/aligner_tuning.csv`. Sum-of-pairs on the
+development sets, 0.5.17 → current, at each compute level:
+
+| development set | *min* | *med* | *max* |
+|---|---|---|---|
+| SABRE | 0.540 → 0.553 | 0.572 → 0.585 | 0.573 → 0.591 |
+| OXBench | 0.890 → 0.889 | 0.895 → 0.896 | 0.894 → 0.895 |
+| AliSim protein | 0.931 → 0.928 | 0.926 → 0.922 | 0.924 → 0.923 |
+| AliSim DNA | 0.708 → 0.748 | 0.768 → 0.803 | 0.766 → 0.805 |
+
+The gains on SABRE and simulated DNA are significant at every level (paired
+Wilcoxon, p < 10⁻⁴); the changes on OXBench and simulated protein are not. On
+SABRE, ProbCons scores 0.597 and MUSCLE 0.594.
+
+Several things were tried and left out, or left as settings:
+
+* **Fixed gap probabilities**, trained on SABRE, raised SABRE by 0.017 but
+  lowered simulated protein by 0.020. AliSim's high indel rates are real
+  differences between datasets that the pilot's estimate picks up, so for
+  closely related proteins the estimate is kept.
+* **Sequence weights** (ClustalW's tree weights) lowered SABRE by 0.005
+  (p = 0.003) and OXBench by 0.001 (p = 0.0004). They are a setting, off.
+* **A second pilot round**, **100 rounds of refinement** and **a third
+  consistency pass** made no difference on real proteins; the last two lowered
+  simulated protein.
+* **Parameters for each pair** made little difference on the development sets
+  (SABRE +0.001, simulated DNA +0.005, neither significant) and are used only at
+  the *max* level.
+
+**The held-out test.** On BAliBASE (163 families, official core-block scores)
+every level improved by about 0.02:
+
+| level | SP, 0.5.17 → now | TC, 0.5.17 → now | better / worse | p |
+|---|---|---|---|---|
+| *min* | 0.770 → 0.792 | 0.575 → 0.604 | 92 / 47 | 7.2 × 10⁻⁷ |
+| *med* (default) | 0.824 → 0.846 | 0.672 → 0.699 | 91 / 41 | 1.3 × 10⁻⁸ |
+| *max* | 0.830 → 0.851 | 0.676 → 0.705 | 90 / 41 | 3.0 × 10⁻⁸ |
+
+On the simulated sets of the
+five-method comparison (120 datasets each; ProbCons aligns protein only):
+
+| aligner | protein SP | protein TC | DNA SP | DNA TC |
+|---|---|---|---|---|
+| CRAIC built-in, *max* | 0.928 ± 0.008 | 0.659 ± 0.024 | 0.811 ± 0.017 | 0.462 ± 0.027 |
+| CRAIC built-in, *med* | 0.928 ± 0.008 | 0.659 ± 0.023 | 0.810 ± 0.017 | 0.465 ± 0.027 |
+| CRAIC built-in, 0.5.17, *max* | 0.929 ± 0.007 | 0.651 ± 0.022 | 0.777 ± 0.019 | 0.430 ± 0.028 |
+| CRAIC built-in, 0.5.17, *med* | 0.930 ± 0.007 | 0.658 ± 0.022 | 0.778 ± 0.019 | 0.436 ± 0.028 |
+| MAFFT 7.505 | 0.927 ± 0.008 | 0.670 ± 0.024 | 0.728 ± 0.022 | 0.366 ± 0.028 |
+| MUSCLE 5.1 | 0.916 ± 0.008 | 0.631 ± 0.025 | 0.758 ± 0.019 | 0.376 ± 0.027 |
+| ProbCons 1.12 | 0.915 ± 0.009 | 0.630 ± 0.024 | — | — |
+| Clustal Omega 1.2.4 | 0.850 ± 0.012 | 0.511 ± 0.026 | 0.571 ± 0.020 | 0.159 ± 0.017 |
+
+On simulated protein the gap model makes no difference, and the built-in engine
+and MAFFT are within 0.003 of each other. On simulated DNA the new gap model
+adds 0.03 at every level (*max*: better on 97 datasets, worse on 19,
+p = 10⁻¹⁵; *min*: 0.730 → 0.764), and the built-in engine is the most accurate
+aligner tested.
+
+The new model costs no time: on BAliBASE the *max* level took 931 s in all,
+against 1,401 s before, and *med* 811 s against 905 s (two cores).
+
+**What this does not show.** Every family here has at most 34 sequences, so it
+says nothing about large families, where the consistency transformation is out
+of reach anyway ([Limitations](limitations.md)). The DNA evidence is from
+simulation alone. And none of these benchmarks has clusters of near-identical
+sequences, which is where sequence weighting should help, so weighting has not
+had a fair test.
 
 ### No method reconstructs these alignments
 
@@ -146,19 +238,20 @@ degree. Over the same 163 families:
 |---|---|
 | MUSCLE | 6 / 163 (3.7%) |
 | ProbCons | 6 / 163 (3.7%) |
-| CRAIC built-in | 6 / 163 (3.7%) |
+| CRAIC built-in, 0.5.17 | 6 / 163 (3.7%) |
+| CRAIC built-in | 5 / 163 (3.1%) |
 | MAFFT | 5 / 163 (3.1%) |
 | Clustal Omega | 0 / 163 (0.0%) |
 | PRANK | 0 / 163 (0.0%) |
 | ClustalW | 6 / 163 (3.7%) |
-| **any method** | **11 / 163 (6.7%)** |
+| **any of the seven current methods** | **10 / 163 (6.1%)** |
 | **all seven methods** | **0 / 163 (0.0%)** |
 
-93% of families are reconstructed incorrectly by every aligner tested, and there
+94% of families are reconstructed incorrectly by every aligner tested, and there
 is not one family that all seven get right. Nor is the best method knowable in
 advance: MUSCLE produces the best alignment for 81 of the 163 families, leaving
 82 won by one of the other six. An oracle allowed to pick the best method per
-family would reach TC 0.742 against MUSCLE's 0.712 — an improvement unavailable
+family would reach TC 0.743 against MUSCLE's 0.712 — an improvement unavailable
 in practice, and one that still leaves a quarter of columns misplaced.
 
 These are capable tools; each recovers the large majority of homologous pairs.
@@ -181,7 +274,7 @@ the AUC is a per-column quantity and needs every column.
 |---|---|---|---|
 | MUSCLE | 0.740 | 0.466 | 0.833 ± 0.010 |
 | ProbCons | 0.732 | 0.460 | 0.845 ± 0.009 |
-| CRAIC built-in | 0.714 | 0.445 | 0.848 ± 0.007 |
+| CRAIC built-in, 0.5.17 | 0.714 | 0.445 | 0.848 ± 0.007 |
 | MAFFT | 0.700 | 0.431 | 0.874 ± 0.007 |
 | Clustal Omega | 0.665 | 0.399 | 0.876 ± 0.009 |
 | ClustalW | 0.643 | 0.379 | 0.903 ± 0.009 |
@@ -205,6 +298,9 @@ about which alignment to prefer, and reading it as if it did would invert the
 answer.
 
 ### Five reliability scores on the same alignments (0.5.17)
+
+0.5.18 changed the built-in aligner only. The match probability and stability
+are computed exactly as in 0.5.17, so the results in this section stand for both.
 
 The AUCs above count a column as correct when every residue pair in it is, over
 all columns. Review pointed out that this passes a column that leaves out
@@ -275,7 +371,7 @@ trivial **gap-fraction** rule. Only the margin over those is evidence.
 | MUSCLE | **0.837** | 0.671 | 0.733 | +8.1 |
 | ProbCons | **0.832** | 0.666 | 0.733 | +8.1 |
 | MAFFT | **0.828** | 0.634 | 0.728 | +9.5 |
-| CRAIC built-in | **0.819** | 0.648 | 0.714 | +8.0 |
+| CRAIC built-in, 0.5.17 | **0.819** | 0.648 | 0.714 | +8.0 |
 
 A random mask is an unbiased subsample, so it recovers the all-column mean rather
 than improving on it; its job here is to fix the baseline and supply the spread
@@ -306,7 +402,7 @@ three indel rates, 10 replicates per condition.
 
 | aligner | SP | TC | reliability AUC | kept | random | gap rule | z |
 |---|---|---|---|---|---|---|---|
-| CRAIC built-in | 0.604 | 0.369 | **0.855** | 0.926 | 0.529 | 0.690 | +6.9 |
+| CRAIC built-in, 0.5.17 | 0.604 | 0.369 | **0.855** | 0.926 | 0.529 | 0.690 | +6.9 |
 | MAFFT | 0.608 | 0.379 | **0.893** | 0.843 | 0.533 | 0.548 | +11.3 |
 | MUSCLE | 0.663 | 0.387 | **0.858** | 0.884 | 0.581 | 0.669 | +8.5 |
 | Clustal Omega | 0.549 | 0.261 | **0.943** | 0.836 | 0.529 | 0.532 | +12.2 |
@@ -333,9 +429,10 @@ it together:
 | 1.0 | 0.354 | 0.396 | 0.490 | 0.382 | 0.333 |
 | 1.5 | 0.191 | 0.214 | 0.314 | 0.241 | 0.180 |
 
-Two things follow. The built-in engine is level with MAFFT up to a divergence of
-0.5 and a little behind it beyond, and behind MUSCLE from 0.5 on, so MUSCLE is
-still the one to use on hard data. And past a divergence of about 0.5 every
+These rows are CRAIC's own simulator and the aligner of 0.5.17; the current
+aligner is tested on AliSim data in [The built-in aligner](#the-built-in-aligner).
+Two things follow. The built-in engine was level with MAFFT up to a divergence of
+0.5 and a little behind it beyond, and behind MUSCLE from 0.5 on. And past a divergence of about 0.5 every
 aligner is recovering less than three-quarters of the true homologies, which is
 precisely the regime where an interactive view of *which* columns are wrong stops
 being a nicety.
@@ -504,6 +601,12 @@ python benchmarks/compare_scores.py summary scores_alisim_*.csv --by condition -
 # 5. figure 2
 python benchmarks/bali_trees.py bb3_release mafft --out bali_trees_mafft.csv
 python benchmarks/figure2.py bali_trees_mafft.csv --out figure2.png   # and its table
+
+# 6. the built-in aligner of 0.5.18: every set and configuration is in
+#    benchmarks/README.md; the held-out BAliBASE run is
+python benchmarks/tune_aligner.py balibase bb3_release --bali-score ./bali_score \
+    --set-name balibase --configs 0.5.17-min 0.5.17-med 0.5.17-max min med max \
+    -o aligner_tuning.csv
 ```
 
 Building the official scorer is described in the header of

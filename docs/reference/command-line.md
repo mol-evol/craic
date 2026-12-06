@@ -38,7 +38,7 @@ craic align seqs.fasta -o aln.fasta --engine mafft --param strategy=L-INS-i --pa
 | Option | Meaning |
 |---|---|
 | `--engine` | `builtin` (default), `mafft`, `muscle`, `clustalo`, `probcons`, `prank`, `clustalw` — whichever are on your `PATH` |
-| `--effort` | built-in engine compute level: `min`, `med` (default), `max` |
+| `--effort` | built-in engine compute level: `min`, `med` (default), `max` (adds iterative refinement and parameters for each pair of sequences) |
 | `--param KEY=VALUE` | set one of the engine's parameters; repeat for more. The keys are the ones in the ⚙ dialog — `craic engines` lists them with their defaults. A choice can be given by its first word (`strategy=L-INS-i`) |
 | `--codon` | translate → align amino acids → back-translate, so gaps respect the reading frame |
 | `--code N` | NCBI genetic-code table for `--codon` (default 1, the standard code) |

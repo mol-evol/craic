@@ -4,11 +4,14 @@
 
 **Should I use CRAIC's built-in aligner for real work?**
 
-Generally no. It exists so that CRAIC works with nothing else installed, and so
-that the perturbation analysis has an engine to re-align with. It is an honest
-ProbCons-style implementation and on BAliBASE it is beaten by MAFFT — see
-[Validation](validation.md) for the measured gap. Install MAFFT and select it
-from the **Engine** menu; CRAIC finds anything on your `PATH` automatically.
+For families of tens of sequences, yes. It exists so that CRAIC works with
+nothing else installed, and so that the stability score has an engine to
+re-align with, but on BAliBASE its *max* level now scores as ProbCons does and is
+not measurably behind MUSCLE, and on simulated DNA it beat every aligner tested
+(see [Validation](validation.md#the-built-in-aligner)). It is slow on large
+families, and the evidence is from families of up to 34 sequences. As with any
+single aligner, align with a second one as well and look at where they disagree;
+CRAIC finds MAFFT, MUSCLE and the others on your `PATH` automatically.
 
 **Then what is CRAIC actually for?**
 

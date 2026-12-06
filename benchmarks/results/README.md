@@ -21,6 +21,7 @@ Used by `validation.md` and the paper:
 | `residue_masking_ml.csv` | the same comparison with IQ-TREE maximum-likelihood trees (JC+G4), divergence 0.25 and 0.5 — what `--tree ml` produces, with only the tree columns kept |
 | `bali_trees_mafft.csv` | the paper's figure 2, from `benchmarks/bali_trees.py` (re-run for 0.5.17 with IQ-TREE 3.1.4 and the revised match probability): BAliBASE RV11 and RV12, one MAFFT alignment per family, trees (LG+G4) before and after each mask. Normalised Robinson–Foulds distance (`rf_`) and matching split distance of Lin, Rajan & Moret (2012) (`msd_`, leaves moved, not normalised) to the tree of the reference alignment (`_ref`) and to the tree of the unmasked alignment (`_full`), for reliability columns (`col`), the matched lowest-scoring residues (`resm`), residues below 0.5 (`resb`), trimAl gappyout (`gappy`), and random columns and residues (`rcol`, `rres`, mean of three draws). Blank where a mask left too little for a tree |
 | `bali_trees_builtin.csv` | the same with CRAIC's built-in aligner |
+| `aligner_tuning.csv` | how the built-in aligner of 0.5.18 was chosen and tested (`tune_aligner.py`): SP and TC for each family and configuration — the aligner of 0.5.17 and of 0.5.18 at each compute level, three options tried at the *max* level, and MAFFT, MUSCLE, ProbCons and Clustal Omega on the AliSim sets. Development sets: SABRE, OXBench families of up to 25 sequences, AliSim replicates 10–12. Held out: BAliBASE RV11 and RV12 (official `bali_score`, core blocks) and AliSim replicates 0–9. `seconds` is wall-clock time for one alignment on one core |
 
 Earlier runs, kept for the record:
 
@@ -28,6 +29,9 @@ Earlier runs, kept for the record:
 |---|---|
 | `balibase_coreblock.csv`, `balibase_allcolumn.csv` | the 0.5.0 BAliBASE run: four aligners, 181 families |
 | `prank_sim.csv` | PRANK on the simulation sweep, made by 0.5.9 with the wrong gap extension (0.5; PRANK's DNA default is 0.75). Not used anywhere |
+
+Environment for `aligner_tuning.csv` (0.5.18): the same programs and versions as
+below, drive5's bench1.0 collection, IQ-TREE 3.1.4 for AliSim.
 
 Environment for the 0.5.17 files: MAFFT 7.505, T-Coffee 12.00.7fb08c2 (TCS),
 ZORRO 2011.12.01 with FastTree, GUIDANCE2 v2.02 (with the one-line nucleotide fix

@@ -55,21 +55,34 @@ agrees on are trustworthy; the rest are flagged.
 
 ## The built-in progressive aligner
 
-A deliberately modest, dependency-free aligner that is *always* available, built entirely on the
-pair-HMM posterior. It **estimates** the emission divergence and gap parameters from the data
-(no assumption that sequences are ~90% identical), computes every pairwise posterior, applies the
-**ProbCons consistency transformation** (re-estimating each posterior using every third
-sequence), builds its **guide tree from the posteriors themselves** (a far better signal than
-k-mer overlap), and aligns progressively by **pure maximum-expected-accuracy** decoding — so gap
-placement falls out of the model rather than from tuned penalties. A **compute level** trades speed
-for accuracy: *min* streams plain decoding (scales to large alignments), *med* (default) adds the
-consistency transformation and posterior guide tree, and *max* also runs iterative refinement. On simulated data with a
-known-true alignment, estimating parameters and applying the consistency transformation raises
-mean sum-of-pairs accuracy from ~0.62 (plain decoding) to ~0.82. For large families, where
-holding every pairwise posterior in memory would be prohibitive, it automatically **streams** --
-computing each posterior on demand and discarding it, so peak memory is a single matrix -- trading
-the consistency transformation for scale. It has no sequence weighting and is meant to always be available, not to beat MAFFT; for production-grade alignment,
-wire in an external engine.
+A dependency-free aligner that is *always* available, built entirely on the
+pair-HMM posterior. It reads the divergence and gap rates off a quick pilot
+alignment, computes every pairwise posterior, applies the **ProbCons consistency
+transformation** (re-estimating each posterior using every third sequence),
+builds its **guide tree from the posteriors themselves** (a far better signal
+than k-mer overlap), and aligns progressively by **pure maximum-expected-accuracy**
+decoding, so gap placement falls out of the model rather than from tuned
+penalties.
+
+The pair-HMM has two kinds of gap, short and long, as ProbCons's does: one
+affine gap cost has to choose between making long gaps too expensive and short
+ones too cheap. The gap probabilities were trained for accuracy on reference
+alignments (SABRE and OXBench proteins, and simulated DNA) that are not used to
+test the aligner. For closely related proteins the pilot alignment is reliable,
+and the gap-open probability it estimates is trusted instead; for distant
+families, where the pilot is mostly noise, the trained value is used. The
+setting **Gap model: estimated** gives the aligner of CRAIC 0.5.17, which
+estimated everything from the pilot and had one kind of gap.
+
+A **compute level** trades speed for accuracy: *min* streams plain decoding
+(scales to large alignments), *med* (default) adds the consistency
+transformation and posterior guide tree, and *max* also runs iterative refinement
+and gives each pair of sequences its own parameters, from its own identity and
+gaps in the pilot. For large families, where holding every pairwise posterior in
+memory would be prohibitive, it automatically **streams**, computing each
+posterior on demand and discarding it so that peak memory is a single matrix,
+and trades the consistency transformation for scale. On BAliBASE the *max* level
+scores as ProbCons does ([Validation](validation.md#the-built-in-aligner)).
 
 ## Other reliability signals
 

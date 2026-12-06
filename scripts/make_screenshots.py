@@ -41,7 +41,7 @@ WIDTH = 1400
 CELL = (13, 17)
 #: One dataset for every teaching shot, so the pictures agree with each other and
 #: a reader can follow one example across pages.
-SEED = 37
+SEED = 29
 
 
 def _app():
@@ -112,8 +112,9 @@ def track_index(key_label: str) -> int:
 def simulated_pair(seed: int = SEED):
     """An unaligned dataset and its known-true alignment."""
     # Divergence, indel load and seed chosen so the built-in aligner gets most of
-    # it right and a clear minority wrong (SP ~0.81, TC ~0.54, about a quarter of
-    # columns below 0.5 match probability; re-chosen for 0.5.15's simulator).
+    # it right and a clear minority wrong (SP ~0.85, TC ~0.63, about a third of
+    # columns below 0.5 match probability), and so does every other aligner
+    # (re-chosen for 0.5.18's aligner, which gets most seeds nearly right).
     # A dataset it aligns perfectly makes an all-green picture that teaches
     # nothing, and one it destroys is just as useless.
     d = simulate.simulate(taxa=7, root_len=150, bmax=0.9, indel_rate=0.1,
@@ -215,9 +216,11 @@ def main() -> int:
     col = 40 + int(np.nanargmin(win.reliability.col_consistency[40:110]))
     seq = next(i for i, r in enumerate(win.aln.rows) if r[col] != "-")
     win._on_residue_clicked(seq, col)
+    win.canvas.scroll_to_col(col)       # centred, or a narrow window cuts it off
     wait_until(app, lambda: win.canvas._probe is not None, what="the residue probe")
     shot(app, win, "probe.png")
     win.canvas.set_probe(None)
+    win.canvas.scroll_to_col(0)
 
     # ---- teaching: the same dataset, with its answer attached -------------- #
     print("teaching", flush=True)

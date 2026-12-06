@@ -4,18 +4,27 @@ What CRAIC does not do, does not do well, or does not do the way you might
 assume. This page exists because a tool that reports uncertainty has no business
 being coy about its own.
 
-## The built-in aligner is not competitive
+## The built-in aligner has been tested on small families only
 
 It is a ProbCons-style maximum-expected-accuracy aligner with a consistency
-transform, written so that CRAIC works with nothing else installed and so that
-the perturbation analysis has an engine to re-align with. On BAliBASE it is
-beaten by MAFFT — see [Validation](validation.md) for the measured gap. It has no
-sequence weighting, no iterative refinement below the *max* compute level, and no
-empirically-tuned parameters.
+transformation, written so that CRAIC works with nothing else installed and so
+that the stability score has an engine to re-align with. Its gap model was
+trained on SABRE and OXBench reference alignments and on simulated DNA, and it
+has a second pair of gap states for long gaps. On BAliBASE, which it was not
+trained on, it now scores as ProbCons does and is not measurably behind MUSCLE
+(see [Validation](validation.md#the-built-in-aligner)).
 
-Use an external engine for anything you intend to publish. CRAIC drives MAFFT,
-MUSCLE, Clustal Omega and PRANK if they are on your `PATH`, and the whole
-uncertainty layer works identically on their output.
+That is accuracy on reference families of up to 34 sequences, mostly proteins.
+It says nothing about families of hundreds of sequences, where the consistency
+transformation is out of reach (below), and the DNA evidence is from simulation
+only. On simulated protein the new gap model is no better than the old one.
+Sequence weighting is available but off, because on these benchmarks it made
+alignments slightly worse.
+
+For anything you intend to publish, align with a second engine as well and look
+at where the two disagree. CRAIC drives MAFFT, MUSCLE, Clustal Omega, ProbCons,
+PRANK and ClustalW if they are on your `PATH`, and the whole uncertainty layer
+works identically on their output.
 
 ## It does not scale to large families
 

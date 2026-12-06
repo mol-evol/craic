@@ -40,7 +40,7 @@ The true alignment is kept out of sight as the reference.
 Align the sequences however you like — the built-in engine, or MAFFT if it is
 installed — then choose the **Reference correctness** track.
 
-![The reference correctness track: green columns are right, red ones are not](../assets/truth-track.png){ width="100%" }
+![The reference correctness track: green columns are right, yellow to red ones are not](../assets/truth-track.png){ width="100%" }
 
 Every column is now coloured by the fraction of the homologies it asserts that
 are actually true. Green columns are right; red columns are places the aligner
