@@ -10,7 +10,8 @@ import random
 from Bio.Data import CodonTable
 
 HERE = os.path.dirname(__file__)
-rng = random.Random(42)
+SEED = 42
+rng = random.Random(SEED)
 
 # one codon per amino acid (first synonymous) from the standard table
 _T = CodonTable.unambiguous_dna_by_id[1]
@@ -33,6 +34,7 @@ def mutate_protein(seq: str, rate: float) -> str:
 
 def coding_genes(n=8):
     """Coding DNA: conserved cores flanking a variable-length, variable loop."""
+    rng.seed(SEED)
     core_a = "MKAILVTLLAGVSPDEFGHIKL"
     core_b = "MNPQRSTVWYACDEFGHIKLMN"
     recs = []
@@ -46,6 +48,7 @@ def coding_genes(n=8):
 
 def rrna_loops(n=8):
     """Non-coding RNA-like: conserved stems with variable hypervariable loops."""
+    rng.seed(SEED)
     stem5 = "GGCUACGUAGCUAGCUGAUCG".replace("U", "T")
     stem3 = "CGAUCAGCUAGCUACGUAGCC".replace("U", "T")
     spacer = "AAUUGGCCAAUUGGCC".replace("U", "T")
@@ -66,5 +69,5 @@ def write(path, recs):
 
 
 if __name__ == "__main__":
-    write(os.path.join(HERE, "coding_genes.fasta"), coding_genes())
+    write(os.path.join(HERE, "coding_genes.fasta"), coding_genes(16))
     write(os.path.join(HERE, "rrna_loops.fasta"), rrna_loops())

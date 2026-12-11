@@ -297,8 +297,8 @@ In the spirit of T-Coffee's TCS and of ZORRO, but computed over CRAIC's own
 posteriors — the numbers are **not** interchangeable with either method's, and a
 threshold tuned on one does not transfer.
 
-Reported per column and per residue. A residue with no partners in its column
-asserts nothing and is left undefined rather than scored a free 1.0.
+Reported per column and per residue. A residue alone in its column is still
+scored, by its claims to have no partner in each of the other sequences.
 
 ### Stability
 

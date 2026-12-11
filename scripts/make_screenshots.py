@@ -123,11 +123,58 @@ def simulated_pair(seed: int = SEED):
     return d, truth
 
 
+PAPER = os.path.join(REPO, "paper")
+#: The application note's Figure 1(b). Kept here rather than taken by hand so it
+#: tracks the interface like every other shot, and so the sandbox is shown doing
+#: something: an empty alternatives list is a picture of a panel, not of a tool.
+FIG1B = "figure1_panelb.png"
+
+
+def figure1_panel_b(app) -> None:
+    from craic import io
+    os.makedirs(PAPER, exist_ok=True)
+    win = CraicWindow()
+    win.canvas.set_cell_size(*CELL)
+    win.show()
+    example = os.path.join(REPO, "examples", "coding_genes.fasta")
+    aln = BuiltinProgressive().align(io.read_records(example), Alphabet.DNA)
+    win._set_alignment(aln)
+    win.canvas.set_cell_size(*CELL)
+
+    win.track_combo.setCurrentIndex(track_index("match probability"))
+    wait_until(app, lambda: win.canvas.nt_scores is not None,
+               what="the match probability")
+    win.thr.setValue(50)                       # ② a threshold that previews something
+
+    win.dock.show()
+    win.tabs.setCurrentWidget(win.sandbox)
+    # Tall enough for the dock, and no taller than the rows need, so the canvas
+    # ends at the last sequence instead of trailing off into black.
+    fit(win, aln.n_seqs,
+        height=max(480, 190 + aln.n_seqs * win.canvas.cell_h))
+    win.canvas.select_nt_range(40, 110)
+    win.sandbox._generate()                    # ③ populate the alternatives list
+    wait_until(app, lambda: win.sandbox.alt_list.count() > 0,
+               timeout=240, what="the realignment alternatives")
+    win.sandbox._close_progress()
+    _settle(app, 6)
+    win.grab().save(os.path.join(PAPER, FIG1B))
+    print(f"  paper/{FIG1B}", flush=True)
+    win.close()
+
+
 def main() -> int:
     os.makedirs(OUT, exist_ok=True)
     app = _app()
     silence_dialogs()
     from craic import io
+
+    # `python scripts/make_screenshots.py figure1` regenerates only the paper
+    # figure, which is the one shot that does not live in docs/assets.
+    if "figure1" in sys.argv[1:]:
+        print("paper figure 1(b)", flush=True)
+        figure1_panel_b(app)
+        return 0
 
     # ---- the plain viewer, on the shipped coding example ------------------- #
     # This one is deliberately easy: it is showing what the viewer looks like,

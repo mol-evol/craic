@@ -350,7 +350,7 @@ core column always holds several residues; in the simulations 13% (protein) and
 
 The match probability is not a calibrated probability of a column being right.
 Binned by its value, the fraction of a column's residue pairs that are truly
-homologous is consistently higher than the score: columns at 0.45 have 66–86% of
+homologous is consistently higher than the score: columns at 0.45 have 66–84% of
 their pairs right. It is a conservative ranking score.
 
 Run time per alignment, on two cores: match probability 1–2 s, stability 15–27 s,
