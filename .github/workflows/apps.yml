@@ -59,6 +59,50 @@ jobs:
           --collect-data Bio
           packaging/launch.py
 
+      # A bundle that builds is not a bundle that runs: the classic PyInstaller
+      # failure is a missing hidden import that only bites at startup. Launch the
+      # real bundled GUI with Qt's offscreen backend, give it time to construct
+      # its main window, and fail if the process has died. This exercises the
+      # bundled Qt, the compiled Rust core and Biopython's data files together.
+      # The GUI is windowed, so it writes nothing to stdout (which does not exist
+      # in a --windowed build on Windows); the exit status is the signal.
+      - name: Smoke-test the bundle (macOS / Linux)
+        if: runner.os != 'Windows'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            app="dist/CRAIC.app/Contents/MacOS/CRAIC"
+          else
+            app="dist/CRAIC/CRAIC"
+          fi
+          "$app" &
+          pid=$!
+          sleep 25
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "bundle started and is still running after 25s"
+            kill "$pid"
+          else
+            wait "$pid"; status=$?
+            echo "ERROR: the bundled app exited with status $status during startup"
+            exit 1
+          fi
+
+      - name: Smoke-test the bundle (Windows)
+        if: runner.os == 'Windows'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist\CRAIC\CRAIC.exe" -PassThru
+          Start-Sleep -Seconds 25
+          if ($p.HasExited) {
+            Write-Host "ERROR: the bundled app exited with code $($p.ExitCode) during startup"
+            exit 1
+          }
+          Write-Host "bundle started and is still running after 25s"
+          Stop-Process -Id $p.Id -Force
+
       - name: Package (macOS → .dmg)
         if: runner.os == 'macOS'
         run: |
