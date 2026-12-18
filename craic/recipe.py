@@ -600,9 +600,10 @@ def methods(r: Recipe, recipe_name: str = "the recipe file") -> str:
     parts = [f"{len(r.seqs)} sequences were aligned in CRAIC ({r.made.split(' ')[1]})"
              + (f" using {', '.join(aligners)}" if aligners else "") + "."]
     if blocks:
-        parts.append(f"{len(blocks)} block{'s were' if len(blocks) != 1 else ' was'} "
-                     "then realigned, each choosing among alternative alignments of "
-                     "that block.")
+        parts.append("1 block was then realigned, choosing among alternative "
+                     "alignments of it." if len(blocks) == 1 else
+                     f"{len(blocks)} blocks were then realigned, each choosing among "
+                     "alternative alignments of that block.")
     if hand:
         parts.append(f"The alignment was then adjusted by hand in {len(hand)} step"
                      f"{'s' if len(hand) != 1 else ''}.")

@@ -2339,7 +2339,7 @@ class CraicWindow(QMainWindow):
             return
         n = rel_mod.mask_size(rel_mod.residue_mask(self.aln))
         self._apply_edit(rel_mod.with_residue_mask(self.aln, {}), "K", ["0"])
-        self.sel_lbl.setText("residue masks cleared")
+        self.sel_lbl.setText(f"cleared {n} residue mask(s)")
 
     def _realign_selected_rows(self):
         """Re-align the selected sequences within the selected columns against
