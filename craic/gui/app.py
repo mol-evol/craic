@@ -17,7 +17,8 @@ from PySide6.QtWidgets import (
     QTabWidget, QToolBar, QToolButton,
 )
 
-from .. import AUTHOR_URL, CITATION, WEBSITE, accel, editing, figures, io, session as session_mod
+from .. import AUTHOR_URL, CITATION, WEBSITE, __version__, accel, editing, figures, io, recipe
+from .. import session as session_mod
 from ..ambiguity import disagreement as disagree_mod
 from ..ambiguity import external as ext_mod
 from ..ambiguity import ensemble as ensemble_mod
@@ -133,6 +134,7 @@ class CraicWindow(QMainWindow):
         self._hotspot_idx = -1
         self._warned_frame_breaks = False
         self._undo_stack = []
+        self._keep_rule = ("", None)        # what set the column keep-mask: (method, threshold)
         self._redo_stack = []
         self._engine_params: dict = {}     # engine.key -> {param_key: value}
         self._inspect_col: Optional[int] = None    # column the inspector is describing
@@ -150,7 +152,7 @@ class CraicWindow(QMainWindow):
 
         self.sandbox = SandboxPanel()
         self.sandbox.params_for = self._params_for     # the ⚙ settings reach the sandbox
-        self.sandbox.applied.connect(lambda a: self._set_alignment(a))
+        self.sandbox.applied.connect(lambda step: self._apply_edit(*step))
         self.posterior = PosteriorPanel()
         self.inspector = ColumnInspector()
         self.inspector.jumpRequested.connect(self._jump_to_column)
@@ -522,7 +524,11 @@ class CraicWindow(QMainWindow):
             self.open_session_path(path)
             return
         try:
-            aln = io.load_alignment(path)
+            if recipe.is_recipe_file(path):        # a .craic.txt rebuilds its alignment
+                aln, said = recipe.load(path), ""
+            else:
+                aln = io.load_alignment(path)
+                said = None
         except Exception as exc:
             title, text = _friendly_open_error(path, exc)
             QMessageBox.critical(self, title, text)
@@ -531,7 +537,8 @@ class CraicWindow(QMainWindow):
             QMessageBox.information(
                 self, "Unaligned input",
                 "Sequences are not aligned. Pick an engine and press Align.")
-        aln.meta["history"] = [f"opened {os.path.basename(path)}"]
+        if said is None:
+            said = recipe.attach(aln, path)
         # Named sequence groups ride alongside in the sidecar; hold them at the app
         # level (keyed by sequence id) so they survive edits, which rebuild the meta.
         self._groups = dict(aln.meta.get("groups", {}))
@@ -541,14 +548,16 @@ class CraicWindow(QMainWindow):
         self.reference = self.truth = None
         self._reference_label = ""
         self._set_alignment(aln, dirty=False)
+        if said:
+            self.sel_lbl.setText(said)
 
     def _open(self):
         if not self._confirm_discard("Opening another file"):
             return
         path, _ = QFileDialog.getOpenFileName(
             self, "Open sequences / alignment", "",
-            "Sequences and sessions (*.fa *.fasta *.fna *.faa *.phy *.aln *.sto *.nex "
-            f"*{session_mod.SUFFIX} *.craic.json);;All files (*)")
+            "Sequences, recipes and sessions (*.fa *.fasta *.fna *.faa *.phy *.aln *.sto "
+            f"*.nex *{recipe.SUFFIX} *{session_mod.SUFFIX} *.craic.json);;All files (*)")
         if path:
             self.open_path(path)
 
@@ -558,7 +567,7 @@ class CraicWindow(QMainWindow):
         fmts = io.write_formats()  # (key, label, ext)
         filters = ";;".join(f"{label} (*{ext})" for _, label, ext in fmts)
         path, selected = QFileDialog.getSaveFileName(
-            self, "Save alignment", "alignment.fasta", filters)
+            self, "Save alignment", self._default_name("aligned", ".fasta"), filters)
         if not path:
             return
         key, ext = fmts[0][0], fmts[0][2]
@@ -591,15 +600,24 @@ class CraicWindow(QMainWindow):
                     "not part of a standard format; use Save session to keep it")
             else:
                 self.sel_lbl.setText(f"saved {os.path.basename(path)}")
-            hist = self.aln.meta.get("history", [])
-            if hist:
-                side = os.path.splitext(path)[0] + ".craic-history.txt"
-                with open(side, "w") as fh:
-                    fh.write("CRAIC alignment provenance\n")
-                    for i, h in enumerate(hist):
-                        fh.write(f"{i + 1}. {h}\n")
+            recipe.write(path, self.aln)       # name.craic.txt: the steps and the sequences
         except Exception as exc:
             QMessageBox.critical(self, "Save failed", str(exc))
+
+    def _default_name(self, kind: str, ext: str) -> str:
+        """``coding_genes.fasta`` -> ``coding_genes.<kind><ext>``, in the same folder,
+        so an alignment, its trimmed copy and their recipes sit together."""
+        if not self._path:
+            return f"alignment.{kind}{ext}"
+        base = os.path.basename(self._path)
+        if base.endswith(recipe.SUFFIX):
+            base = base[:-len(recipe.SUFFIX)]
+        else:
+            base = os.path.splitext(base)[0]
+        for tag in (".aligned", ".trimmed", ".masked"):
+            if base.endswith(tag):
+                base = base[:-len(tag)]
+        return os.path.join(os.path.dirname(self._path), f"{base}.{kind}{ext}")
 
     def _copy_as(self, fmt: str):
         if not self.aln:
@@ -633,11 +651,14 @@ class CraicWindow(QMainWindow):
     def _show_history(self):
         if not self.aln:
             return
-        hist = self.aln.meta.get("history", [])
-        body = "\n".join(f"{i + 1}.  {h}" for i, h in enumerate(hist)) or "No edits recorded yet."
+        r = recipe.of(self.aln)
+        body = ("\n".join(recipe.explain(r)) if r is not None
+                else "Nothing is recorded for this alignment.")
         box = QMessageBox(self)
-        box.setWindowTitle("Alignment provenance")
-        box.setText("What produced the current alignment, in order\n(saved alongside on Save):")
+        box.setWindowTitle("Alignment recipe")
+        box.setText("What produced the current alignment, in order. Saving the "
+                    "alignment writes this recipe beside it; `craic replay` rebuilds "
+                    "and checks it.")
         box.setInformativeText(body)
         box.setIcon(QMessageBox.Information)
         box.exec()
@@ -655,8 +676,9 @@ class CraicWindow(QMainWindow):
         order = similarity_order([r.replace("-", "") for r in self.aln.rows])
         ids = [self.aln.ids[i] for i in order]
         rows = [self.aln.rows[i] for i in order]
+        nums = ",".join(str(n) for n in recipe.numbers(self.aln, ids))
         self._commit(Alignment(ids, rows, self.aln.alphabet, coding=self.aln.coding),
-                     "sorted sequences by similarity")
+                     "O", ["similarity", nums])
 
     def _find(self):
         if not self.aln:
@@ -668,32 +690,23 @@ class CraicWindow(QMainWindow):
         if not self.aln:
             return
         aln = self.aln
-        if aln.coding is not None and aln.is_codon_aware():
-            fr = aln.coding.frame
-            keep = [c for c in range(aln.n_codons())
-                    if not all(r[fr + 3 * c: fr + 3 * c + 3] == "---" for r in aln.rows)]
-            rows = ["".join(r[fr + 3 * c: fr + 3 * c + 3] for c in keep) for r in aln.rows]
-            new = Alignment(list(aln.ids), rows, aln.alphabet, coding=CodingSpec(0, aln.coding.table))
-        else:
-            keep = [c for c in range(aln.length) if any(r[c] not in "-." for r in aln.rows)]
-            rows = ["".join(r[c] for c in keep) for r in aln.rows]
-            new = Alignment(list(aln.ids), rows, aln.alphabet)
-        removed = aln.length - new.length
-        self._commit(new, f"removed {removed} gap-only column(s)")
+        codon = aln.coding is not None and aln.is_codon_aware()
+        new = editing.remove_gap_columns(aln, codon=codon)
+        self._commit(new, "Z", [f"codon={aln.coding.frame}"] if codon else [])
+        self.sel_lbl.setText(f"removed {aln.length - new.length} gap-only column(s)")
 
     # ------------------------------------------------------------------ #
-    def _commit(self, new_aln: Alignment, note: str):
-        """Adopt a derived alignment, appending `note` to the provenance log so a
-        hand-built (multi-program) alignment carries a reproducible recipe.
+    def _commit(self, new_aln: Alignment, code: str, args, stored=None):
+        """Adopt a derived alignment, recording how it was made as one step of
+        the recipe (see craic.recipe), so that a hand-built, many-program
+        alignment can be rebuilt and checked by ``craic replay``.
 
         This pushes onto the undo stack. Realigning discards every hand edit made
         since the last alignment, which is as destructive as any single edit and
         was previously the one destructive action with no way back.
         """
-        hist = list(self.aln.meta.get("history", [])) if self.aln else []
-        if note:
-            hist.append(note)
-        new_aln.meta["history"] = hist
+        new_aln.meta.pop("history", None)
+        recipe.record(self.aln, new_aln, code, args, stored)
         # Pins are indices into the alignment they were set on, so an edit that
         # changes the number of columns moves them. An operation that knows where
         # they went says so on the new alignment (anchored_realign does); one
@@ -829,10 +842,8 @@ class CraicWindow(QMainWindow):
                               [seq.ljust(width, "-") for _, seq in records],
                               Alphabet.DNA)
         unaligned.meta["unaligned"] = True
-        unaligned.meta["history"] = [
-            f"simulated: {v['taxa']} sequences, root {v['root_len']} nt, "
-            f"divergence {v['bmax']}, indel rate {v['indel_rate']}, "
-            f"rate alpha {v['rate_alpha']}, seed {v['seed']}"]
+        unaligned.meta[recipe.META_KEY] = recipe.start(
+            unaligned, ["simulate", *recipe.encode_settings(v)]).to_text()
         self.doc.clear_reference()               # drop any previous reference first
         self._set_alignment(unaligned)
         self._annotations = []
@@ -932,6 +943,7 @@ class CraicWindow(QMainWindow):
             QMessageBox.warning(self, "Empty session", "That session holds no alignment.")
             return
         self.doc.restore_context(sess, path)
+        recipe.adopt_legacy(sess.alignment, os.path.basename(path) if path else "a session")
         self._set_alignment(sess.alignment, dirty=False)
 
         view = sess.view or {}
@@ -1531,6 +1543,7 @@ class CraicWindow(QMainWindow):
         shown = _fmt_params({p.key: params[p.key] for p in engine.parameters()
                              if p.applies_to(handed) and p.key in params})
         self._align_note = engine.label + (f" ({shown})" if shown else "")
+        self._align_args = recipe.engine_args(engine, params, handed)
         records = self._source_records()
         self._align_records = records
         alphabet = self.aln.alphabet
@@ -1591,7 +1604,7 @@ class CraicWindow(QMainWindow):
             self._align_cancelled = False
             return
         had_reference = self.doc.reference is not None
-        self._commit(aln, f"aligned · {self._align_note}")
+        self._commit(aln, "A", self._align_args, stored=(0, aln.length))
         self._warn_changed_sequences(aln, had_reference)
         # "Align as protein" should land you on the protein view.
         if getattr(self, "_want_aa", False) and Level.AA in aln.available_levels():
@@ -2046,7 +2059,7 @@ class CraicWindow(QMainWindow):
                              "(red = the two alignments place residues differently)")
 
     # ----- manual editing (undo/redo + structural edits) -------------------- #
-    def _apply_edit(self, new_aln, note: str):
+    def _apply_edit(self, new_aln, code: str, args, stored=None):
         if new_aln is None:
             return
         if self.showing_truth:
@@ -2054,7 +2067,7 @@ class CraicWindow(QMainWindow):
             # backstop for any path that does not come through the canvas.
             self.sel_lbl.setText("the true alignment is read-only — Ctrl+T to go back")
             return
-        self._commit(new_aln, note)               # pushes the undo entry itself
+        self._commit(new_aln, code, args, stored)  # pushes the undo entry itself
 
     def _undo(self):
         if not self._undo_stack:
@@ -2149,8 +2162,9 @@ class CraicWindow(QMainWindow):
             self.sel_lbl.setText(f"can't slide left — no {unitname} to the left in every "
                                  "selected sequence")
             return
-        names = self.aln.ids[row] if len(rows) <= 1 else f"{len(rows)} sequences"
-        self._apply_edit(new, f"slid {names} {'left' if d < 0 else 'right'} at column {col + 1}")
+        nums = recipe.numbers(self.aln, [self.aln.ids[r] for r in rows])
+        self._apply_edit(new, "S", [recipe.ranges(nums), nt_col + 1, f"{d:+d}"]
+                         + (["unit=3"] if unit > 1 else []))
         self.canvas.set_cursor(row, col + d)         # cursor follows the slide
         self.canvas.set_selected_rows(rows)
 
@@ -2168,8 +2182,9 @@ class CraicWindow(QMainWindow):
             return
         before = editing.column_support(self.aln, col)
         after = editing.column_support(new, col + direction)
-        self._apply_edit(new, f"nudged {self.aln.ids[seq]} residue "
-                              f"{'left' if direction < 0 else 'right'}")
+        self._apply_edit(new, "N", [recipe.numbers(self.aln, [self.aln.ids[seq]])[0],
+                                    editing.residue_number(self.aln.rows[seq], col),
+                                    f"{direction:+d}"])
         arrow = "↑" if after > before else ("↓" if after < before else "→")
         self.sel_lbl.setText(f"nudged · column support {before:.2f} {arrow} {after:.2f}")
 
@@ -2178,8 +2193,7 @@ class CraicWindow(QMainWindow):
             return
         nt = self.canvas.selection_nt()
         col = nt[0] if nt else 0
-        self._apply_edit(editing.insert_gap_column(self.aln, col),
-                         f"inserted gap column at {col + 1}")
+        self._apply_edit(editing.insert_gap_column(self.aln, col), "G", [col + 1])
 
     def _edit_delete_col(self):
         if not self.aln:
@@ -2190,7 +2204,7 @@ class CraicWindow(QMainWindow):
         if new is None:
             self.sel_lbl.setText(f"column {col + 1} is not all-gaps — can't delete")
             return
-        self._apply_edit(new, f"deleted empty column {col + 1}")
+        self._apply_edit(new, "X", [col + 1])
 
     # ------------------------------------------------------------------ #
     # Pinned columns
@@ -2287,8 +2301,10 @@ class CraicWindow(QMainWindow):
             self.sel_lbl.setText("no change to the residue mask")
             return
         verb = "masked" if on else "unmasked"
-        self._apply_edit(rel_mod.with_residue_mask(self.aln, new),
-                         f"{verb} {abs(changed)} residue(s)")
+        delta = (rel_mod.subtract_masks(new, current) if on
+                 else rel_mod.subtract_masks(current, new))
+        self._apply_edit(rel_mod.with_residue_mask(self.aln, new), "K",
+                         recipe.mask_args(self.aln, "+" if on else "-", delta))
         self.sel_lbl.setText(f"{verb} {abs(changed)} residue(s); "
                              f"{rel_mod.mask_size(new)} masked in all")
 
@@ -2310,8 +2326,9 @@ class CraicWindow(QMainWindow):
             if not added:
                 self.sel_lbl.setText(f"no unmasked residue has {name} below {thr:.2f}")
                 return
-            self._apply_edit(rel_mod.with_residue_mask(self.aln, new),
-                             f"masked {added} residue(s) with {name} < {thr:.2f}")
+            self._apply_edit(rel_mod.with_residue_mask(self.aln, new), "K",
+                             recipe.mask_args(self.aln, "+", rel_mod.subtract_masks(new, current),
+                                              rule=f"{name.replace(' ', '_')}<{thr:.2f}"))
             self.sel_lbl.setText(f"masked {added} residue(s) with {name} below {thr:.2f}; "
                                  f"{rel_mod.mask_size(new)} masked in all")
 
@@ -2321,7 +2338,7 @@ class CraicWindow(QMainWindow):
         if not self.aln or not rel_mod.residue_mask(self.aln):
             return
         n = rel_mod.mask_size(rel_mod.residue_mask(self.aln))
-        self._apply_edit(rel_mod.with_residue_mask(self.aln, {}), f"cleared {n} residue mask(s)")
+        self._apply_edit(rel_mod.with_residue_mask(self.aln, {}), "K", ["0"])
         self.sel_lbl.setText("residue masks cleared")
 
     def _realign_selected_rows(self):
@@ -2347,8 +2364,10 @@ class CraicWindow(QMainWindow):
             self.sel_lbl.setText("nothing to realign: the selected sequences, or the "
                                  "others, have no residues in those columns")
             return
-        self._apply_edit(new, f"realigned {len(rows)} sequence(s) in columns "
-                              f"{c0 + 1}–{c1} against the rest")
+        nums = recipe.numbers(self.aln, [self.aln.ids[r] for r in rows])
+        width = new.length - (self.aln.length - (c1 - c0))
+        self._apply_edit(new, "Q", [f"{c0 + 1}-{c1}", recipe.ranges(nums), __version__],
+                         stored=(c0, c0 + width))
 
     def _anchored_realign(self):
         if not self.aln:
@@ -2364,13 +2383,15 @@ class CraicWindow(QMainWindow):
                 "them.")
             return
         engine = self.engine_combo.currentData()
+        params = self._params_for(engine)
         try:
-            new = editing.anchored_realign(self.aln, anchors, engine,
-                                           **self._params_for(engine))
+            new = editing.anchored_realign(self.aln, anchors, engine, **params)
         except Exception as exc:
             QMessageBox.critical(self, "Realign failed", str(exc)[:400])
             return
-        self._apply_edit(new, f"anchored realign ({len(anchors)} pinned columns)")
+        self._apply_edit(new, "P", [recipe.ranges(a + 1 for a in anchors),
+                                    *recipe.engine_args(engine, params, self.aln.alphabet)],
+                         stored=(0, new.length))
 
     def _run_agreement(self):
         """Re-align with several engines and overlay how often they reproduce
@@ -2492,6 +2513,7 @@ class CraicWindow(QMainWindow):
             return
         self.canvas.set_column_scores(_conservation(self.aln), label)
         self.canvas.set_keep_mask(keep)
+        self._keep_rule = (label, None)
         self.sel_lbl.setText(f"{label}: keep {int(keep.sum())}/{self.aln.length} columns "
                              "(auto \u2014 move the Mask slider for threshold mode)")
 
@@ -2559,6 +2581,7 @@ class CraicWindow(QMainWindow):
             self.sel_lbl.setText(str(exc).split(";")[0])
             return
         self.canvas.set_keep_mask(keep)
+        self._keep_rule = (self.canvas.score_label, round(thr, 2))
         kept = int(keep.sum())
         n_unscored = int(np.isnan(np.asarray(scores, dtype=float)).sum())
         note = f" ({n_unscored} unscored, dropped)" if n_unscored else ""
@@ -2578,10 +2601,18 @@ class CraicWindow(QMainWindow):
         masked = rel_mod.apply_residue_mask(self.aln)
         if keep is not None:
             masked = rel_mod.apply_mask(masked, np.asarray(keep, bool))
+        kind = "trimmed" if keep is not None and not np.asarray(keep, bool).all() else "masked"
         path, _ = QFileDialog.getSaveFileName(self, "Export masked alignment",
-                                              "masked.fasta", "FASTA (*.fasta)")
+                                              self._default_name(kind, ".fasta"),
+                                              "FASTA (*.fasta)")
         if path:
             io.save_alignment(path, masked)
+            method, thr = self._keep_rule if keep is not None else ("residue-mask", None)
+            flags = keep if keep is not None else [True] * self.aln.length
+            recipe.record(self.aln, masked, "T",
+                          [method or "mask"] + ([f"thr={thr}"] if thr is not None else [])
+                          + ["keep=" + recipe.runs((bool(k) for k in flags), "k", "d")])
+            recipe.write(path, masked, self.aln)   # the sequences come from before the trim
 
     # ------------------------------------------------------------------ #
     def _on_selection(self, nt0: int, nt1: int):

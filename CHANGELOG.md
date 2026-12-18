@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.6.0 — the recipe: every step of an alignment, recorded and replayable
+
+**A record anyone can rebuild.** An alignment is often built from pieces: one
+program aligns everything, others realign blocks, residues are moved by hand,
+and a trimmed copy goes on to tree building. Until now CRAIC kept a free-text
+log of this that said what happened but not enough to do it again. It now keeps
+a recipe: one short line per step, with the program, its version and every
+setting, the sequences and columns it touched, and a fingerprint of the
+alignment after it. Steps done by an aligner also store their result, compactly,
+as runs of residues and gaps. Saving an alignment writes the recipe beside it as
+`name.craic.txt`, with every sequence as given at the end, so the one file
+rebuilds the alignment: it is the file to deposit, and the alignment beside it is
+the copy for tree programs. Save alignment as… and Export masked… suggest names
+from the file you opened (`genes.aligned.fasta`, `genes.trimmed.fasta`), and
+CRAIC and its commands open a `.craic.txt` directly. Sessions and the undo
+history carry the recipe. Each file has a key to its own codes, so a person or a
+language model can read it without the documentation (docs/recipe.md describes
+the format).
+
+**`craic replay`** rebuilds the alignment from the recipe and the sequences (the
+original input, or any file holding them, the final alignment included) and
+checks every step. A step whose aligner is installed is rerun; if it gives a
+different answer, usually because the version differs, replay says how many
+columns differ and carries on from the recorded result, so the later steps are
+still checked. A step whose aligner is missing is restored from the record and
+marked as not rechecked. `--explain` says each step in words and drafts a
+Methods paragraph.
+
+**What is recorded.** Aligning; realigning a block in the sandbox, with every
+alternative that was on offer; realigning selected sequences; realigning between
+pinned columns; nudging residues and sliding sequences (repeated nudges of one
+residue, or slides of the same sequences, are merged into one step); inserting
+and deleting gap columns; removing gap-only
+columns; reordering; residue masks; and the trimmed or masked export, which gets
+its own recipe ending in the trim. `craic align`, `craic trim` and `craic mask`
+write recipes too. Opening an alignment carries its recipe on; if another
+program changed the file since, the change is recorded as an edit made outside
+CRAIC. Simulated datasets record their settings and seed, so replay generates
+the sequences again. Sessions from earlier versions keep their old history as
+notes.
+
+**Fixes found on the way.**
+
+- Applying an alternative from the realignment sandbox could not be undone. It
+  now goes onto the undo stack like every other edit.
+- *Remove gap-only columns* on a codon-aware alignment dropped the columns
+  outside the codons (before the reading frame, or an incomplete last codon)
+  even when they held residues. It now drops only empty columns there.
+- In the app, the built-in aligner's protein matrix was always passed as
+  BLOSUM45, which switched off the per-pair matrices that *max* uses on the
+  command line and in the benchmarks. The setting now defaults to *auto*:
+  BLOSUM45, except at *max*, where each pair gets a matrix chosen by its
+  identity. The command line was not affected.
+- The engines now report their versions (MAFFT, MUSCLE, Clustal Omega, ProbCons,
+  PRANK, ClustalW), for the recipe.
+
+A new test checks that the built-in aligner gives the same alignment of the
+bundled examples on Linux, macOS and Windows, with the Rust core and without it,
+since a recipe made on one computer should replay exactly on another.
+
 ## 0.5.18 — a built-in aligner level with ProbCons, and sessions that survive saving the alignment
 
 **Two kinds of gap.** The pair-HMM can now have a second pair of gap states for

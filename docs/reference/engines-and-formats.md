@@ -28,7 +28,7 @@ command line the same settings are `--param KEY=VALUE` (see
 
 | Engine | Settings (key: default) |
 | --- | --- |
-| Built-in | compute level `effort`: med · gap model `gaps`: trained (or estimated, the aligner of 0.5.17) · gap open probability `delta`: *set by the gap model* · gap extension probability `epsilon`: *set by the gap model* · protein `matrix`: BLOSUM45 (also 50, 62, 80, 90) · `consistency_iters`, `refine_iters`: *set by the compute level* · sequence `weights`: off |
+| Built-in | compute level `effort`: med · gap model `gaps`: trained (or estimated, the aligner of 0.5.17) · gap open probability `delta`: *set by the gap model* · gap extension probability `epsilon`: *set by the gap model* · protein `matrix`: auto = BLOSUM45, or at *max* one for each pair by its identity (or BLOSUM45, 50, 62, 80, 90 for every pair) · `consistency_iters`, `refine_iters`: *set by the compute level* · sequence `weights`: off |
 | MAFFT | `strategy`: auto (L-INS-i, G-INS-i, E-INS-i, FFT-NS-2) · `op`: 1.53 · `ep`: 0.0 · local-pair `lop`: −2.0 and `lep`: 0.1 (used by L-INS-i and E-INS-i) · `maxiterate`: *set by the strategy* · protein `matrix`: BLOSUM62 (30, 45, 80, JTT, transmembrane) · DNA `kimura`: 200 PAM (20, 1) |
 | MUSCLE 5 | `algorithm`: align (or super5) · guide-tree `perm`: none (abc, acb, bca) · `perturb` seed: 0 = none. MUSCLE 5 has no gap penalties on its command line. |
 | Clustal Omega | combined `iterations`: 0 · `full` distance matrix: off · `max_guidetree_iterations`, `max_hmm_iterations`: *same as iterations*. Clustal Omega aligns profile HMMs and has no gap penalties to set. |
@@ -48,8 +48,9 @@ engine to use to show what gap costs do.
 
 Settings are remembered per engine for the session and apply everywhere that engine runs: the
 **Align** button, **Realign around pinned columns**, the realignment sandbox, the ensemble
-co-occurrence figure and the **Aligner agreement** track. The alignment's **History** records the
-settings each run used, leaving out the ones left to the tool.
+co-occurrence figure and the **Aligner agreement** track. The alignment's
+[recipe](../recipe.md) records every setting each run used, and the program's version;
+**History…** shows it in words.
 
 Any engine can **align as protein** (the toolbar checkbox): CRAIC translates each
 sequence, aligns the amino acids with that engine, and back-translates onto codon
@@ -77,13 +78,15 @@ Format is inferred from the extension:
 | `.aln` | Clustal |
 | `.sto` `.stk` | Stockholm |
 | `.nex` `.nexus` | NEXUS |
+| `.craic.txt` | a CRAIC [recipe](../recipe.md): the alignment is rebuilt from its steps and sequences |
 
 Anything else is tried as FASTA. If the records aren't all the same length (i.e. not yet
 aligned), CRAIC pads them for display and prompts you to **Align**.
 
 ### Writing
 
-**Save…** offers a range of formats — the format comes from the type you choose in the dialog:
+**Save alignment as…** offers a range of formats (the format comes from the type you choose
+in the dialog), and writes the alignment's [recipe](../recipe.md) beside it as `name.craic.txt`:
 
 | Format | Extension |
 | --- | --- |
@@ -94,7 +97,7 @@ aligned), CRAIC pads them for display and prompts you to **Align**.
 | NEXUS | `.nex` |
 | MEGA | `.meg` |
 
-**Export masked…** writes FASTA. **Copy** (Ctrl/⌘+C) puts the current selection (or the whole
+**Export masked…** writes FASTA, and its recipe, which ends with the trim. **Copy** (Ctrl/⌘+C) puts the current selection (or the whole
 alignment) on the clipboard as FASTA at the level you're viewing, and **Export image…** saves
 the current view as a PNG. Writing uses Biopython, so adding another format is a small change in
 `craic/io.py`.

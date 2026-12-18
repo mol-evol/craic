@@ -135,7 +135,7 @@ def test_editing_marks_the_document_dirty_and_the_title_shows_it():
     assert not win.windowTitle().startswith("•")
 
     new = editing.insert_gap_column(win.aln, 2)
-    win._apply_edit(new, "insert gap column")
+    win._apply_edit(new, "G", [1])
     assert win._dirty is True
     assert win.windowTitle().startswith("•")
 
@@ -443,7 +443,7 @@ def test_realigning_can_be_undone():
     win = _win()
     first = _aln(rows=("ACGTAC", "ACG-AC"), ids=("a", "b"))
     win._set_alignment(first, dirty=False)
-    win._commit(_aln(rows=("ACGTAC", "A-CGAC"), ids=("a", "b")), "aligned · MAFFT")
+    win._commit(_aln(rows=("ACGTAC", "A-CGAC"), ids=("a", "b")), "A", ["mafft", "test"])
     assert win.aln.rows == ["ACGTAC", "A-CGAC"]
     win._undo()
     assert win.aln.rows == first.rows

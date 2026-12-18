@@ -179,8 +179,13 @@ class Session:
                 f"{self.alignment.length} columns"]
         if self.reference is not None:
             bits.append(f"reference: {self.reference_label or 'loaded'}")
+        from . import recipe
+
+        r = recipe.of(self.alignment)
         history = (self.alignment.meta or {}).get("history") or []
-        if history:
+        if r is not None and r.steps:
+            bits.append(f"{len(r.steps)} recorded steps")
+        elif history:
             bits.append(f"{len(history)} steps of history")
         return "; ".join(bits)
 

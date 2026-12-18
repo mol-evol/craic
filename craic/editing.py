@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import List, Optional, Sequence
 
-from .domain import Alignment
+from .domain import Alignment, CodingSpec
 
 
 def _aln(aln: Alignment, rows: List[str], keep_coding: bool = False) -> Alignment:
@@ -33,6 +33,54 @@ def move_residue(aln: Alignment, row: int, col: int, direction: int) -> Optional
     rows = list(aln.rows)
     rows[row] = "".join(chars)
     return _aln(aln, rows, keep_coding=True)   # columns unchanged → frame intact
+
+
+def residue_number(row: str, col: int) -> int:
+    """Which residue of its sequence sits at ``col`` (counted from 1)."""
+    return sum(ch != "-" for ch in row[:col + 1])
+
+
+def residue_column(row: str, number: int) -> int:
+    """The column holding residue ``number`` (from 1) of a row."""
+    seen = 0
+    for col, ch in enumerate(row):
+        if ch != "-":
+            seen += 1
+            if seen == number:
+                return col
+    raise ValueError(f"the sequence has no residue {number}")
+
+
+def remove_gap_columns(aln: Alignment, codon: Optional[bool] = None) -> Alignment:
+    """Drop every column that is all gaps.
+
+    With ``codon`` (the default when the reading frame is intact) a codon goes
+    only as a whole, so the frame is kept; columns outside the codons (before
+    the frame starts, or an incomplete last codon) go only if they are empty.
+    Up to 0.5.18 the codon path dropped those outside columns whatever they
+    held, losing residues.
+    """
+    if codon is None:
+        codon = aln.coding is not None and aln.is_codon_aware()
+    if not codon or aln.coding is None:
+        keep = [c for c in range(aln.length) if any(r[c] != "-" for r in aln.rows)]
+        return Alignment(list(aln.ids), ["".join(r[c] for c in keep) for r in aln.rows],
+                         aln.alphabet)
+    fr = aln.coding.frame
+    keep = []
+    for c in range(fr):                                   # before the frame
+        if any(r[c] != "-" for r in aln.rows):
+            keep.append(c)
+    frame = len(keep)
+    for k in range(aln.n_codons()):
+        cols = range(fr + 3 * k, fr + 3 * k + 3)
+        if any(r[c] != "-" for r in aln.rows for c in cols):
+            keep += list(cols)
+    for c in range(fr + 3 * aln.n_codons(), aln.length):  # an incomplete last codon
+        if any(r[c] != "-" for r in aln.rows):
+            keep.append(c)
+    return Alignment(list(aln.ids), ["".join(r[c] for c in keep) for r in aln.rows],
+                     aln.alphabet, coding=CodingSpec(frame, aln.coding.table))
 
 
 def insert_gap_column(aln: Alignment, col: int) -> Alignment:

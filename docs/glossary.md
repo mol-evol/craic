@@ -113,6 +113,11 @@ homologous pairs it *asserts* that are true. The complement of SP, which is
 recall. Reported because a gappy alignment can have high precision and terrible
 recall.
 
+**Recipe** — the record of every step that made an alignment, with its settings
+and a fingerprint after each, and the sequences as given, saved beside the
+alignment as `name.craic.txt`. `craic replay` rebuilds the alignment from it and checks
+each step. See [The recipe](recipe.md).
+
 **Reference alignment** — a trusted alignment of the same sequences: a structural
 reference such as BAliBASE, or the known-true alignment of a simulated dataset.
 
@@ -130,7 +135,7 @@ chance. This is the number that says whether the reliability claim is worth
 anything on a given dataset.
 
 **Session** — CRAIC's own document (`*.craic-session.json`): the alignment plus the
-reference, annotations, sequence groups, provenance log and view state. A FASTA
+reference, annotations, sequence groups, recipe and view state. A FASTA
 export keeps the residues and drops all of that.
 
 **SP (sum-of-pairs) score** — the fraction of the reference's homologous residue

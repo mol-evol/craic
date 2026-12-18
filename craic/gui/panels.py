@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 
 from ..ambiguity import posterior as post_mod
 from ..ambiguity import sandbox as sandbox_mod
-from ..domain import Alignment, Level
+from ..domain import Alignment, Alphabet, Level
 from ..engines import AlignerEngine
 from ..evaluate import ColumnTruth, Placement
 from . import colors
@@ -356,7 +356,7 @@ class PosteriorPanel(QWidget):
 # --------------------------------------------------------------------------- #
 
 class SandboxPanel(QWidget):
-    applied = Signal(object)  # new full Alignment after splice
+    applied = Signal(object)  # (new Alignment, recipe code, args, stored columns)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -527,10 +527,16 @@ class SandboxPanel(QWidget):
         c0, c1 = self.region
         alt = self._alts[row]
         new_aln = sandbox_mod.splice(self.aln, c0, c1, alt.block)
-        hist = list(self.aln.meta.get("history", []))
-        hist.append(f"realigned columns {c0+1}–{c1} · {alt.label}")
-        new_aln.meta["history"] = hist
-        self.applied.emit(new_aln)
+        # The recipe step: the block, how the chosen alternative was made, and
+        # every alternative that was on offer.
+        from .. import engines, recipe
+        eng = engines.get_engine(alt.key)
+        if alt.codon:
+            eng = engines.CodonAware(eng, table=alt.codon)
+        handed = Alphabet.PROTEIN if alt.codon else self.aln.alphabet
+        args = [f"{c0 + 1}-{c1}", *recipe.engine_args(eng, alt.params, handed),
+                "from=" + ",".join(a.short for a in self._alts)]
+        self.applied.emit((new_aln, "R", args, (c0, c0 + alt.block.length)))
 
 
 class ColumnInspector(QWidget):

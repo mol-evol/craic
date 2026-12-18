@@ -152,6 +152,7 @@ class BuiltinProgressive(AlignerEngine):
               estimate: bool = True, progress=None, cancelled=None,
               gaps: str = "trained", weights: bool = False, **opts):
         effort = self.benchmark_effort if effort is None else effort
+        matrix = None if matrix == "auto" else matrix
         # "estimated" is the aligner of 0.5.17: gap probabilities estimated from
         # the pilot alone, three states, one set of parameters for every pair.
         legacy = gaps == "estimated"
@@ -190,10 +191,12 @@ class BuiltinProgressive(AlignerEngine):
                   blank="set by the gap model",
                   help="Pair-HMM probability that a (short) gap continues. Higher "
                        "means longer gaps. Blank leaves it to the gap model above."),
-            Param("matrix", "Protein matrix", "choice", accel.PROTEIN_MATRIX,
-                  list(accel.PROTEIN_MATRICES), alphabet="protein",
+            Param("matrix", "Protein matrix", "choice", "auto",
+                  ["auto", *accel.PROTEIN_MATRICES], alphabet="protein",
                   help="Substitution matrix behind the protein emission model. "
-                       "Lower numbers suit more divergent sequences."),
+                       "Lower numbers suit more divergent sequences. auto = "
+                       f"{accel.PROTEIN_MATRIX}, except at max, where each pair of "
+                       "sequences gets one chosen by how similar they are."),
             Param("consistency_iters", "Consistency passes", "int", None, lo=0, hi=10,
                   blank="set by the compute level",
                   help="Rounds of the ProbCons consistency transformation. 0 turns "
@@ -265,6 +268,8 @@ def _which(binary: str) -> Optional[str]:
 class ExternalAligner(AlignerEngine):
     binary: str = ""
     timeout = None   # per-call subprocess timeout (s); None = no limit (set by benchmarks)
+    #: Arguments that make the program print its version (see engine_version).
+    version_args: List[str] = ["--version"]
 
     def available(self) -> bool:
         return _which(self.binary) is not None
@@ -391,6 +396,7 @@ class MuscleEngine(ExternalAligner):
     key = "muscle"
     label = "MUSCLE"
     binary = "muscle"
+    version_args = ["-version"]
 
     def parameters(self):
         # MUSCLE 5 has no gap penalties on the command line. What it does have
@@ -521,6 +527,7 @@ class ProbConsEngine(ExternalAligner):
     key = "probcons"
     label = "ProbCons"
     binary = "probcons"
+    version_args: List[str] = []          # the banner it prints with no arguments
 
     def supports(self, alphabet: Alphabet) -> bool:
         return not alphabet.is_nucleotide
@@ -563,6 +570,7 @@ class PrankEngine(ExternalAligner):
     key = "prank"
     label = "PRANK (phylogeny-aware)"
     binary = "prank"
+    version_args = ["-version"]
 
     def parameters(self):
         # The gap costs are left blank by default because PRANK's own defaults
@@ -644,6 +652,7 @@ class ClustalWEngine(ExternalAligner):
     key = "clustalw"
     label = "ClustalW"
     binary = "clustalw2"
+    version_args = ["-help"]                # first line: "CLUSTAL 2.1 Multiple ..."
 
     def available(self) -> bool:
         return self._binary() is not None
@@ -835,6 +844,35 @@ def all_engines() -> List[AlignerEngine]:
 
 def available_engines() -> List[AlignerEngine]:
     return [e for e in all_engines() if e.available()]
+
+
+_VERSIONS: Dict[str, str] = {}
+
+
+def engine_version(engine: AlignerEngine) -> str:
+    """The version of the program behind ``engine``, for the recipe.
+
+    The built-in aligner is CRAIC, so it is CRAIC's version. An outside program
+    is asked once per session; "unknown" when it will not say.
+    """
+    from . import __version__
+
+    inner = getattr(engine, "inner", engine)            # see through CodonAware
+    if isinstance(inner, BuiltinProgressive):
+        return __version__
+    if not isinstance(inner, ExternalAligner):
+        return "unknown"
+    if inner.key not in _VERSIONS:
+        binary = inner._binary() if isinstance(inner, ClustalWEngine) else inner.binary
+        try:
+            proc = inner._run([binary or inner.binary, *inner.version_args], timeout=20)
+            text = f"{proc.stdout or ''} {proc.stderr or ''}"
+        except (OSError, subprocess.SubprocessError):
+            text = ""
+        m = (re.search(r"(\d+(?:\.\d+)+)", text)
+             or re.search(r"[vV]\.?(\d{4,})", text))      # PRANK: "v.170427"
+        _VERSIONS[inner.key] = m.group(1) if m else "unknown"
+    return _VERSIONS[inner.key]
 
 
 def get_engine(key: str) -> Optional[AlignerEngine]:

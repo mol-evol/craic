@@ -174,7 +174,7 @@ craic simulate --taxa 12 --length 300 --divergence 0.4 --indel 3 \
 ## `craic session`
 
 Describe a saved session — what alignment it holds, whether a truth-mode
-reference is attached, and the full provenance log of how the alignment was
+reference is attached, and every step of the recipe of how the alignment was
 arrived at.
 
 ```bash
@@ -187,6 +187,26 @@ that way" is the question actually being asked, so it gets an answer without a
 text editor.
 
 ---
+
+## `craic replay`
+
+Rebuild an alignment from its recipe (the `.craic.txt` that CRAIC writes
+beside a saved alignment) and check every step. `craic align`, `craic trim` and
+`craic mask` write recipes too.
+
+```bash
+craic replay aln.craic.txt                  # the recipe holds its own sequences
+craic replay aln.craic.txt seqs.fasta       # sequences from a file (a recipe without them)
+craic replay aln.craic.txt -o rebuilt.fasta # write the rebuilt alignment
+craic replay aln.craic.txt --explain        # each step in words, and a Methods paragraph
+```
+
+Each step is reported as `checked`, `differs` (an aligner gave a different
+answer, usually another version; replay says how many columns differ and
+carries on from the recorded result), `restored` (the aligner is not installed;
+the recorded result is used) or `failed` (replay stops). The exit status is 0
+when everything was checked or restored and the rebuilt alignment matches the
+recorded one. [The recipe](../recipe.md) describes the format.
 
 ## A worked pipeline
 

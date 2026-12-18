@@ -66,11 +66,21 @@ phylogenetics so often goes quietly wrong.
 
     [Teaching](guide/teaching.md)
 
+-   **Rebuild it**
+
+    ---
+
+    Every step that made an alignment, from the aligner's settings to each residue
+    moved by hand, is recorded in one plain-text file with the sequences.
+    `craic replay` rebuilds the alignment from it and checks every step.
+
+    [The recipe](recipe.md)
+
 -   **Script it**
 
     ---
 
-    `craic score`, `mask`, `align`, `trim` and `simulate` run headless, on a laptop, a
+    `craic score`, `mask`, `align`, `trim`, `simulate` and `replay` run headless, on a laptop, a
     cluster node or in a pipeline.
 
     [Command line](reference/command-line.md)

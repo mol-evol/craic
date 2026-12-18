@@ -16,13 +16,13 @@ until an alignment is loaded.
 
 | Control | What it does | Notes |
 | --- | --- | --- |
-| **File ▾ → Open…** | Load sequences or an alignment. | Ctrl/⌘+O. Reads FASTA, PHYLIP, Clustal, Stockholm, NEXUS (by extension). Unaligned input is padded and you're prompted to **Align**. |
-| **File ▾ → Save…** | Write the current alignment. | Ctrl/⌘+S. FASTA, Clustal, PHYLIP, Stockholm, NEXUS, MEGA. |
+| **File ▾ → Open…** | Load sequences, an alignment, a recipe or a session. | Ctrl/⌘+O. Reads FASTA, PHYLIP, Clustal, Stockholm, NEXUS (by extension); a `.craic.txt` recipe is rebuilt into its alignment. Unaligned input is padded and you're prompted to **Align**. A recipe saved beside the file is carried on. |
+| **File ▾ → Save alignment as…** | Write the current alignment, and its recipe beside it. | Ctrl/⌘+Shift+S. FASTA, Clustal, PHYLIP, Stockholm, NEXUS, MEGA. Suggests `name.aligned.fasta` for an alignment of `name.fasta`; the recipe is `name.aligned.craic.txt`. (Ctrl/⌘+S is **Save session**.) |
 | **File ▾ → Export image…** | Save the whole alignment as a PNG (current zoom and level). | |
-| **File ▾ → Export masked…** | Write the alignment with low-confidence columns removed. | Uses the current **Track** + **Mask** threshold (set on the View / Analyse row). FASTA output (the coding annotation is dropped). |
+| **File ▾ → Export masked…** | Write the alignment with low-confidence columns removed. | Uses the current **Track** + **Mask** threshold (set on the View / Analyse row). FASTA output (the coding annotation is dropped), suggested as `name.trimmed.fasta`, with its recipe `name.trimmed.craic.txt`. |
 | **File ▾ → Export figure…** | Open a dialog to render a publication figure — the alignment, a confidence report, an uncertainty logo, homology arcs / co-occurrence (you pick the two sequences), a homology card, or an interactive HTML view — as PDF / SVG / PNG. | Choosing the sequences in the dialog is why paired figures no longer silently use the first two. |
 | **File ▾ → Compare with alignment…** | Load a second alignment and overlay a per-column agreement track (red where the two place residues differently). | Compares by shared sequence names. |
-| **File ▾ → History…** | Show the provenance log — what produced the current alignment, in order (open, alignments, realignments, edits). | Written as a `*.craic-history.txt` sidecar when you **Save**, so a hand-built multi-program alignment stays reproducible. |
+| **File ▾ → History…** | Show the recipe in words: what produced the current alignment, in order (alignments, block realignments with the alternatives on offer, hand edits, masks). | Written as a `*.craic.txt` sidecar when you **Save**; `craic replay` rebuilds and checks it. See [The recipe](../recipe.md). |
 | **Edit ▾ → Copy ▸** | Copy the selection (or whole alignment) to the clipboard at the viewed level, in a format you pick from the submenu: FASTA, Clustal, PHYLIP (interleaved / relaxed / sequential), Stockholm, NEXUS, MEGA. | Ctrl/⌘+C copies **FASTA** directly. Same format set as **Save**; copies the displayed residues (bases, codons, or amino acids). |
 | **Edit ▾ → Select all** | Select every column of the alignment. | Ctrl/⌘+A. Feeds the selection to Copy and to the ambiguity panels. |
 | **Edit ▾ → Sort by similarity** | Reorder sequences so similar ones sit together (k-mer nearest-neighbour chain). | |

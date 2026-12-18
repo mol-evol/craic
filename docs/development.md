@@ -9,6 +9,9 @@ craic/
   io.py             FASTA / PHYLIP / Clustal / Stockholm / NEXUS
   progressive.py    the built-in progressive aligner
   engines.py        AlignerEngine interface + external wrappers + codon-aware decorator
+  editing.py        hand edits (nudge, slide, gap columns, realign rows / around pins)
+  recipe.py         the recipe: record every step, write / read .craic.txt, replay
+  session.py        the session document (.craic-session.json)
   ambiguity/        reliability · disagreement · sandbox · posterior
   gui/              PySide6 front-end (canvas, tracks, panels, workers)
 src/lib.rs          the pair-HMM core (PyO3)

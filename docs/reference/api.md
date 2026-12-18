@@ -141,6 +141,23 @@ complementary signals to the model-based reliability score.
 
 ---
 
+## Recipes
+
+::: craic.recipe
+    options:
+      members:
+        - Recipe
+        - record
+        - replay
+        - matched_sequences
+        - load
+        - write
+        - explain
+        - methods
+        - fingerprint
+
+---
+
 ## Sessions
 
 ::: craic.session

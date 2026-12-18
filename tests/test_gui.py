@@ -163,19 +163,25 @@ def test_provenance_log_records_edits_and_splice():
     from craic.ambiguity import sandbox
     from craic.engines import BuiltinProgressive
 
+    from craic import recipe
+
     win = CraicWindow()
     aln = progressive.align(
         [("a", "ACGTACGTACGT"), ("b", "ACGTAAACGTACGT"), ("c", "ACGTACGTACG")], Alphabet.DNA)
-    aln.meta["history"] = ["opened test.fasta"]
+    aln.meta["recipe"] = recipe.start(aln, ["file", "test.fasta"]).to_text()
     win._set_alignment(aln)
     win._sort_by_similarity()
-    assert any("sorted" in h for h in win.aln.meta["history"])
+    assert recipe.of(win.aln).steps[-1].code == "O"
     win.sandbox.set_region(2, 8)
     win.sandbox._on_alts(sandbox.alternatives(win.aln, 2, 8, [BuiltinProgressive()]))
     win.sandbox.alt_list.setCurrentRow(0)
     win.sandbox._apply()
-    assert any("realigned columns" in h for h in win.aln.meta["history"])
-    assert "opened test.fasta" in win.aln.meta["history"]   # full chronological log
+    r = recipe.of(win.aln)
+    assert [s.code for s in r.steps] == ["I", "O", "R"]      # full chronological record
+    assert r.source == ["file", "test.fasta"]
+    assert any(t.startswith("from=builtin,") or t.startswith("from=") for t in r.steps[-1].args)
+    win._undo()                                              # the splice can be undone
+    assert [s.code for s in recipe.of(win.aln).steps] == ["I", "O"]
 
 
 def test_consensus_search_and_full_image():
@@ -974,7 +980,7 @@ def test_an_edit_is_one_undo_step():
     win = CraicWindow()
     win._set_alignment(Alignment(["a", "b"], ["AC-GT", "ACTGT"], Alphabet.DNA))
     before = win.aln
-    win._apply_edit(editing.insert_gap_column(win.aln, 1), "gap")
+    win._apply_edit(editing.insert_gap_column(win.aln, 1), "G", [2])
     assert len(win._undo_stack) == 1
     win._undo()
     assert win.aln is before and not win._undo_stack
@@ -997,11 +1003,12 @@ def test_masking_residues_is_an_undoable_edit_that_survives_realigning(tmp_path,
     win._mask_selected_residues(True)
     mask = rel_mod.residue_mask(win.aln)
     assert list(mask) == ["b"] and len(mask["b"]) == 6
-    assert win.aln.meta["history"][-1] == "masked 6 residue(s)"
+    from craic import recipe
+    assert recipe.of(win.aln).steps[-1].args[:2] == ["+", "2:13-18"]
     assert win.canvas._cell_masked(1, 13)
 
     records = [(i, r.replace("-", "")) for i, r in zip(win.aln.ids, win.aln.rows)]
-    win._commit(BuiltinProgressive().align(records, Alphabet.DNA, effort="min"), "aligned")
+    win._commit(BuiltinProgressive().align(records, Alphabet.DNA, effort="min"), "A", ["builtin", "test"])
     assert rel_mod.residue_mask(win.aln) == mask          # the residues, not the columns
 
     out = tmp_path / "masked.fasta"

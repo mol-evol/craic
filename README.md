@@ -112,7 +112,7 @@ look.
 ## Sessions, and not losing work
 
 A curation session is more than its alignment: it is also the reference you are
-scoring against, the annotations, the sequence groups, the provenance log of how
+scoring against, the annotations, the sequence groups, the recipe of how
 the alignment was arrived at, and the view state that makes any of it legible.
 Exporting FASTA or NEXUS keeps the residues and drops the rest — fine as an
 export, useless as a way to put work down and pick it up tomorrow.
@@ -133,7 +133,19 @@ Alongside it:
   recovery prompt always means something went wrong.
 
 `craic session work.fasta.craic-session.json` prints what a session holds, including the
-whole provenance log, and `-o` exports its alignment.
+whole recipe, and `-o` exports its alignment.
+
+## The recipe: every step, replayable
+
+Saving an alignment also writes `name.craic.txt` beside it: the sequences as
+given, and one short line for every step that made it (which program, which version, every setting, which
+alternatives were on offer when a block was realigned, each residue moved by
+hand, the trimming), with a fingerprint after each. `craic replay` rebuilds the
+alignment from the recipe and the sequences and checks every step, so anyone can
+reproduce a hand-curated, many-program alignment from that one file. It is the
+file to deposit with a paper; the alignment beside it is the copy for tree
+programs. The file carries a key to its
+own codes, so a person or a language model can read it without the docs.
 
 ## Command line
 
@@ -144,6 +156,7 @@ craic score aln.fasta --reference truth.fasta -o scores.tsv
 craic mask  aln.fasta --threshold 0.5 -o masked.fasta
 craic trim  aln.fasta --method gappyout -o trimmed.fasta
 craic session work.fasta.craic-session.json    # what is in a saved session
+craic replay trimmed.craic.txt                 # rebuild an alignment from its recipe, checking every step
 ```
 
 `craic` with no arguments, or with a file, still opens the workbench. Output goes

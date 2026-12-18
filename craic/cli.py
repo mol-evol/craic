@@ -21,6 +21,7 @@ where alignment curation actually happens.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from typing import List, Optional, Sequence
 
@@ -35,10 +36,16 @@ open it with that file loaded. The subcommands below all run headless.
 # --------------------------------------------------------------------------- #
 
 def _load(path: str, alphabet: Optional[str] = None):
-    """Read an alignment, or exit with a message a user can act on."""
+    """Read an alignment with its recipe, or exit with a message a user can act
+    on. A ``.craic.txt`` recipe is rebuilt into the alignment it makes."""
     from .domain import Alphabet
-    from . import io
+    from . import io, recipe
 
+    if recipe.is_recipe_file(path):
+        try:
+            return recipe.load(path)
+        except (OSError, ValueError) as exc:
+            raise SystemExit(f"craic: cannot rebuild {path}: {exc}")
     alph = {"dna": Alphabet.DNA, "rna": Alphabet.RNA,
             "protein": Alphabet.PROTEIN}.get((alphabet or "").lower())
     try:
@@ -47,17 +54,29 @@ def _load(path: str, alphabet: Optional[str] = None):
         raise SystemExit(f"craic: cannot read {path}: {exc}")
     if aln.n_seqs == 0:
         raise SystemExit(f"craic: {path} contains no sequences")
+    _say(recipe.attach(aln, path))
     return aln
 
 
-def _write(aln, out: Optional[str], fmt: Optional[str] = None) -> None:
-    from . import io
+def _write(aln, out: Optional[str], fmt: Optional[str] = None, source=None) -> None:
+    """Write an alignment and, beside it, its recipe with the sequences, taken
+    from ``source`` when ``aln`` no longer holds them all (a trimmed copy)."""
+    from . import io, recipe
 
     if out in (None, "-"):
         sys.stdout.write(io.dump_alignment(aln, fmt or "fasta", wrap=60))
         return
     io.save_alignment(out, aln, fmt)
     print(f"wrote {out}", file=sys.stderr)
+    side = recipe.write(out, aln, source)
+    if side:
+        print(f"wrote {side} (replay it with: craic replay {os.path.basename(side)})",
+              file=sys.stderr)
+
+
+def _say(message: str) -> None:
+    if message:
+        print(f"craic: {message}", file=sys.stderr)
 
 
 def _table(rows: Sequence[Sequence[object]], header: Sequence[str],
@@ -135,10 +154,26 @@ def cmd_align(args) -> int:
     if args.codon:
         from .engines import CodonAware
         eng = CodonAware(eng, table=args.code)
-    opts = {} if args.engine != "builtin" else {"effort": args.effort}
+    # Every setting, defaults included, as the app passes them, so the recipe
+    # says everything the engine was told.
+    opts = {p.key: p.default for p in eng.parameters()}
+    if args.engine == "builtin":
+        opts["effort"] = args.effort
     opts.update(_engine_opts(eng, args.param))
     aln = eng.align(records, alph, **opts)
     _warn_internal_stops(aln)
+    from . import recipe
+
+    start = recipe.unaligned(records, alph)
+    try:
+        start.meta["recipe"] = recipe.start(
+            start, ["file", os.path.basename(args.input)]).to_text()
+    except ValueError as exc:
+        print(f"craic: no recipe written: {exc}", file=sys.stderr)
+    else:
+        handed = Alphabet.PROTEIN if args.codon else alph
+        recipe.record(start, aln, "A", recipe.engine_args(eng, opts, handed),
+                      stored=(0, aln.length))
     _write(aln, args.out, args.format)
     return 0
 
@@ -274,6 +309,8 @@ def cmd_score(args) -> int:
 def cmd_mask(args) -> int:
     from .ambiguity import reliability as rel_mod
 
+    from . import recipe
+
     aln = _load(args.input, args.alphabet)
     stability = rel_mod.score_key(args.which) == "perturbation"
     if stability and args.fast:
@@ -283,7 +320,13 @@ def cmd_mask(args) -> int:
     rep = rel_mod.analyse(aln, do_perturbation=stability, n_replicates=args.replicates)
     if args.residues:
         mask = rel_mod.residues_below(aln, rep.cell_scores(args.which), args.threshold)
-        _write(rel_mod.apply_residue_mask(aln, mask), args.out, args.format)
+        masked = rel_mod.with_residue_mask(aln, mask)
+        recipe.record(aln, masked, "K", recipe.mask_args(
+            aln, "+", mask, rule=f"{args.which}<{args.threshold}"))
+        out = rel_mod.apply_residue_mask(masked)
+        recipe.record(masked, out, "T", ["residue-mask", "keep=" + recipe.runs(
+            [True] * aln.length, "k", "d")])
+        _write(out, args.out, args.format, source=aln)
         total = sum(ch != "-" for r in aln.rows for ch in r)
         print(f"masked {rel_mod.mask_size(mask)}/{total} residues as "
               f"{rel_mod.missing_symbol(aln.alphabet)} ({args.which} < {args.threshold}); "
@@ -298,7 +341,9 @@ def cmd_mask(args) -> int:
         raise SystemExit(
             f"craic: a threshold of {args.threshold} removes every column; "
             "nothing was written")
-    _write(masked, args.out, args.format)
+    recipe.record(aln, masked, "T", [args.which, f"thr={args.threshold}",
+                                     "keep=" + recipe.runs(keep, "k", "d")])
+    _write(masked, args.out, args.format, source=aln)
     print(f"kept {int(keep.sum())}/{aln.length} columns "
           f"({args.which} >= {args.threshold})", file=sys.stderr)
     return 0
@@ -317,6 +362,8 @@ def cmd_trim(args) -> int:
     from .ambiguity import reliability as rel_mod
     from .ambiguity import trimming
 
+    from . import recipe
+
     aln = _load(args.input, args.alphabet)
     fn = {"gappyout": trimming.gappyout_mask,
           "strict": trimming.trimal_strict_mask,
@@ -325,7 +372,8 @@ def cmd_trim(args) -> int:
     trimmed = rel_mod.apply_mask(aln, keep)
     if trimmed.length == 0:
         raise SystemExit(f"craic: {args.method} removed every column; nothing was written")
-    _write(trimmed, args.out, args.format)
+    recipe.record(aln, trimmed, "T", [args.method, "keep=" + recipe.runs(keep, "k", "d")])
+    _write(trimmed, args.out, args.format, source=aln)
     print(f"kept {int(keep.sum())}/{aln.length} columns ({args.method})", file=sys.stderr)
     return 0
 
@@ -374,20 +422,81 @@ def cmd_session(args) -> int:
         print(f"groups: {', '.join(sorted(sess.groups))}")
     if sess.annotations:
         print(f"annotations: {len(sess.annotations)}")
+    from . import recipe
+
+    r = recipe.of(sess.alignment)
+    if r is not None:
+        for line in recipe.explain(r):
+            print(f"  {line}")
     history = (sess.alignment.meta or {}).get("history") if sess.alignment else None
-    for i, step in enumerate(history or [], 1):
+    for i, step in enumerate(history or [], 1):        # sessions saved before 0.6
         print(f"  {i}. {step}")
     if args.out and sess.alignment is not None:
         _write(sess.alignment, args.out, args.format)
     return 0
 
 
+def cmd_replay(args) -> int:
+    from . import io, recipe
+
+    try:
+        with open(args.recipe, encoding="utf-8") as fh:
+            r = recipe.Recipe.from_text(fh.read())
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"craic: cannot read {args.recipe}: {exc}")
+    if args.explain:
+        print("\n".join(recipe.explain(r)))
+        print()
+        print(recipe.methods(r, os.path.basename(args.recipe)))
+        return 0
+    if args.sequences:
+        records = io.read_records(args.sequences)
+    elif r.sequences:                                   # a .craic.txt carries its own
+        records = r.sequences
+    elif r.source[:1] == ["simulate"]:
+        records = recipe.simulated_sequences(r)
+    else:
+        beside = (os.path.join(os.path.dirname(os.path.abspath(args.recipe)), r.source[1])
+                  if r.source[:1] == ["file"] else "")
+        if not beside or not os.path.exists(beside):
+            raise SystemExit("craic: give the sequences as well: craic replay RECIPE "
+                             "SEQUENCES (the original input, or any file holding them, "
+                             "such as the final alignment)")
+        records = io.read_records(beside)
+    try:
+        seqs = recipe.matched_sequences(r, records)
+    except ValueError as exc:
+        raise SystemExit(f"craic: {exc}")
+    aln, results = recipe.replay(r, seqs)
+    print(recipe.explain(r)[0])
+    for x in results:
+        print(f"{x.n:>4}  {x.status:<8}  {x.sentence}")
+        if x.detail:
+            print(f"{'':16}{x.detail}")
+    ok = all(x.status in ("checked", "restored") for x in results)
+    done = len(results) + (1 if r.steps and r.steps[0].code == "I" else 0)
+    if done < len(r.steps):
+        print(f"stopped: {len(r.steps) - done} later step(s) not replayed")
+        ok = False
+    elif r.end:
+        same = recipe.fingerprint(aln) == r.end
+        ok = ok and same
+        print("The rebuilt alignment matches the recorded one exactly." if same else
+              "The rebuilt alignment does not match the recorded one.")
+    counts = {s: sum(x.status == s for x in results) for s in ("checked", "restored", "differs")}
+    print(f"{counts['checked']} step(s) checked, {counts['restored']} restored from the "
+          f"record (not rechecked), {counts['differs']} differing")
+    if args.out:
+        _write(aln, args.out, args.format)
+    return 0 if ok else 1
+
+
 # --------------------------------------------------------------------------- #
 # Argument parsing
 # --------------------------------------------------------------------------- #
 
-_SUBCOMMANDS = ("align", "score", "mask", "trim", "simulate", "session", "codes", "engines",
-                "make-app")
+_SUBCOMMANDS = ("align", "score", "mask", "trim", "simulate", "session", "replay", "codes",
+                "engines", "make-app")
 
 
 def _add_common(p, alphabet: bool = True) -> None:
@@ -512,6 +621,18 @@ def build_parser() -> argparse.ArgumentParser:
                             "(no Gatekeeper warning, because it is made on your Mac)")
     p.add_argument("--dest", help="folder to put CRAIC.app in (default: ~/Applications)")
     p.set_defaults(func=cmd_make_app)
+
+    p = sub.add_parser("replay", help="rebuild an alignment from its recipe and check every step")
+    p.add_argument("recipe", help="a .craic.txt recipe")
+    p.add_argument("sequences", nargs="?",
+                   help="the sequences, if the recipe does not hold them: the original "
+                        "input, or any file holding them")
+    p.add_argument("-o", "--out", help="write the rebuilt alignment here")
+    p.add_argument("--format", help="output format (default: from the extension)")
+    p.add_argument("--explain", action="store_true",
+                   help="say each step in words and draft a Methods paragraph; "
+                        "replays nothing")
+    p.set_defaults(func=cmd_replay)
 
     p = sub.add_parser("session", help="describe a saved session, or export its alignment")
     p.add_argument("input", help="a .craic-session.json session document "

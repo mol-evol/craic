@@ -85,9 +85,17 @@ headless path imports Qt, so it works over SSH and in a job script. See the
 **Where did my work go when I closed the program?**
 
 It should have asked. CRAIC keeps a session document (`*.craic-session.json`) holding the
-alignment, the reference, annotations, groups and the provenance log — `Ctrl+S`
+alignment, the reference, annotations, groups and the recipe — `Ctrl+S`
 saves it — and autosaves for crash recovery. If you were caught by an older
 version, see [Sessions & unsaved work](guide/sessions.md).
+
+**What should I deposit so that others can reproduce my alignment?**
+
+The `.craic.txt` file that CRAIC writes beside every saved alignment. It holds
+the sequences and every step that made the alignment, with each program's version
+and settings, and `craic replay` rebuilds the alignment from it and checks each
+step, with no other file. Deposit the alignment itself (FASTA, NEXUS) too, for
+people who only want to run a tree. See [The recipe](recipe.md).
 
 ## Problems
 

@@ -61,7 +61,7 @@ amino-acid level it moves a whole codon (three bases), keeping the reading frame
 intact. The view you're in stays put after each edit.
 
 The same operations are also on **Edit ▾ → Edit alignment** (handy for discovery),
-all recorded on the provenance log and fully undoable:
+all recorded in the alignment's [recipe](../recipe.md) and fully undoable:
 
 | Action | |
 | --- | --- |
@@ -88,7 +88,7 @@ mask is also showing, both are applied.
 
 A residue mask belongs to the residues, not the columns, so it follows them
 through edits and realignment, is saved in the session, and every change to it is
-on the undo stack and the History. On the command line,
+on the undo stack and in the [recipe](../recipe.md). On the command line,
 `craic mask aln.fasta --residues -o masked.fasta` masks residues below the
 threshold instead of dropping columns.
 

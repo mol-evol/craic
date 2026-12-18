@@ -65,7 +65,9 @@ reading. **View ▸ Colour whole columns** shades each residue by its column's s
 
 Drag the **Mask <** slider. The status bar reports how many columns survive the threshold
 (e.g. *keep 132/156 columns*), and columns that would be dropped dim out live — no commitment
-until you press **Export masked…**, which writes the trimmed alignment to FASTA.
+until you press **Export masked…**, which writes the trimmed alignment to FASTA, with its
+[recipe](recipe.md) beside it: every step from the sequences to this file, which
+`craic replay` rebuilds and checks.
 
 The **Track** dropdown also offers standard *model-free* trimmers as alternatives to the
 model-based reliability: **Gap fraction** (MSA_trimmer-style) and **Similarity** (trimAl-style)

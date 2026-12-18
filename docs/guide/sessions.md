@@ -8,8 +8,9 @@ residues. It is also:
 - the reference alignment truth mode is scoring against
 - the column annotations you marked up
 - the named sequence groups
-- the **provenance log** — the record of which engine produced the alignment and
-  every edit made since, which is what makes a hand-built alignment reproducible
+- the **recipe** — the record of which engine produced the alignment and every
+  edit made since, which `craic replay` can rebuild and check (see
+  [The recipe](../recipe.md))
 - the view state: which overlay, what threshold, which level you were reading at
 
 FASTA holds the first of those. NEXUS holds the residues and a charset. Neither
@@ -27,8 +28,9 @@ by CRAIC 0.5.17 and earlier end in `.craic.json` and still open.
 `Ctrl+S` deliberately saves the *session* rather than exporting the alignment,
 because it is the operation that loses nothing, and so is the right thing for a
 reflex to reach for. Exporting to a standard format is **Save alignment as…**
-(`Ctrl+Shift+S`) and is unchanged: that is what you hand to RAxML, IQ-TREE or a
-collaborator.
+(`Ctrl+Shift+S`): that is what you hand to RAxML, IQ-TREE or a collaborator. It
+also writes the alignment's [recipe](../recipe.md) beside it (`name.craic.txt`),
+which holds the sequences and every step, and is the file to deposit.
 
 The file is plain JSON. You can read it, diff it, and put it in version control
 alongside the data.
@@ -68,5 +70,5 @@ something actually went wrong.
 craic session work.fasta.craic-session.json
 ```
 
-prints what the session holds, including every step of the provenance log; `-o`
+prints what the session holds, including every step of the recipe in words; `-o`
 exports its alignment to any supported format.

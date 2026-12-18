@@ -12,8 +12,8 @@ amino acids.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Callable, List, Optional, Sequence, Tuple
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from ..domain import Alignment, Level
 from ..engines import AlignerEngine, BuiltinProgressive, CodonAware
@@ -52,6 +52,16 @@ class Alternative:
     label: str
     block: Alignment                 # the re-aligned block (nucleotide if coding)
     display_level: Level = Level.NT  # the level it should be shown at
+    # How it was made, so the recipe can say so and replay can make it again.
+    key: str = ""                    # engine key (engines.get_engine)
+    params: Dict[str, object] = field(default_factory=dict)
+    codon: Optional[int] = None      # genetic code when aligned codon-aware
+
+    @property
+    def short(self) -> str:
+        """A name with no spaces for the recipe: ``mafft``, ``builtin@0.01``."""
+        grid = self.key == "builtin" and self.params.get("estimate") is False
+        return f"builtin@{self.params['delta']}" if grid else self.key
 
     def display_rows(self) -> List[str]:
         if self.display_level in (Level.CODON, Level.AA) and self.block.coding:
@@ -128,9 +138,10 @@ def alternatives(
         if progress is not None:
             progress(done, total, f"Aligning with {eng.label}…")
         try:
-            params = (params_by_key or {}).get(eng.key, {})
+            params = dict((params_by_key or {}).get(eng.key, {}))
             block = wrap(eng).align(records, aln.alphabet, **params)
-            out.append(Alternative(eng.label, block, level))
+            out.append(Alternative(eng.label, block, level, eng.key, params,
+                                   table if codon_aware else None))
         except Exception:
             pass
         done += 1
@@ -141,10 +152,11 @@ def alternatives(
             return out
         if progress is not None:
             progress(done, total, f"built-in (gap prob {d})…")
+        params = {"delta": d, "epsilon": 0.5, "estimate": False, "consistency_iters": 1}
         try:
-            block = wrap(builtin).align(records, aln.alphabet, delta=d, epsilon=0.5,
-                                        estimate=False, consistency_iters=1)
-            out.append(Alternative(f"built-in (gap prob {d})", block, level))
+            block = wrap(builtin).align(records, aln.alphabet, **params)
+            out.append(Alternative(f"built-in (gap prob {d})", block, level, "builtin",
+                                   params, table if codon_aware else None))
         except Exception:
             pass
         done += 1

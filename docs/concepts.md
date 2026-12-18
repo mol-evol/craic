@@ -78,7 +78,7 @@ A **compute level** trades speed for accuracy: *min* streams plain decoding
 (scales to large alignments), *med* (default) adds the consistency
 transformation and posterior guide tree, and *max* also runs iterative refinement
 and gives each pair of sequences its own parameters, from its own identity and
-gaps in the pilot. For large families, where holding every pairwise posterior in
+gaps in the pilot (for protein, also its own matrix, unless you choose one). For large families, where holding every pairwise posterior in
 memory would be prohibitive, it automatically **streams**, computing each
 posterior on demand and discarding it so that peak memory is a single matrix,
 and trades the consistency transformation for scale. On BAliBASE the *max* level

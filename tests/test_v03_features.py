@@ -392,7 +392,7 @@ def test_a_cheap_track_survives_an_edit_and_the_numbers_move():
         before = win.truth.sp
         if new is None or evaluate.compare_to_reference(new, truth).sp == before:
             continue
-        win._apply_edit(new, "nudge")
+        win._apply_edit(new, "N", [1, 1, "+1"])
         moved = True
         # the track is still showing, and re-scored against the reference
         assert win.track_combo.currentIndex() == _TRUTH_TRACK
@@ -579,7 +579,7 @@ def test_the_true_alignment_can_be_shown_and_is_read_only():
     assert not win.align_btn.isEnabled()
 
     win._set_dirty(False)
-    win._apply_edit(_tiny(["A-CGT", "A-CGT", "AG--T"]), "refused")
+    win._apply_edit(_tiny(["A-CGT", "A-CGT", "AG--T"]), "G", [1])
     assert win.doc.alignment.rows == _INF
     assert not win.doc.dirty                       # a refused edit is not a change
 
@@ -763,13 +763,13 @@ def test_pinned_columns_can_be_set_survive_an_edit_and_drive_the_realign():
 
     # …and they survive an edit that keeps the columns
     win._set_pins([2, 3, 7])
-    win._commit(Alignment(list(aln.ids), list(aln.rows), Alphabet.DNA), "no-op edit")
+    win._commit(Alignment(list(aln.ids), list(aln.rows), Alphabet.DNA), "G", [1])
     assert win._pins() == {2, 3, 7}
 
     # …but an edit that changes the width drops them, because they have moved and
     # a pin pointing at whatever slid into its place is worse than no pin
     win._commit(Alignment(["a", "b", "c"], ["ACGTA", "ACGTA", "ACGTT"], Alphabet.DNA),
-                "trimmed")
+                "Z", [])
     assert win._pins() == set()
 
     win._clear_pins()
@@ -1048,6 +1048,7 @@ def test_truth_mode_survives_aligning_simulated_dna_as_protein():
 
     win._align_records = win._source_records()
     win._align_note = "test"
+    win._align_args = ["builtin", "test"]
     warned = []
     orig = QMessageBox.warning
     QMessageBox.warning = staticmethod(lambda *a, **k: warned.append(a))
