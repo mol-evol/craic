@@ -64,7 +64,7 @@ Each step is reported as one of these:
 
 CRAIC's own aligner is treated like any other program: its version is CRAIC's.
 Every CRAIC release stays on PyPI, so `differs` on a built-in step comes with
-the command that installs the version that made it (`pip install craic==0.6.0`).
+the command that installs the version that made it (`pip install craic-msa==0.6.0`).
 
 `craic replay` exits with 0 when every step was checked or restored and the
 rebuilt alignment matches the recorded one, and with 1 otherwise.

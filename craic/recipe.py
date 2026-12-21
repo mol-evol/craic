@@ -806,7 +806,7 @@ def _engine_step(step: Step, r: Recipe, aln: Alignment,
               else f"{name} {here}, the recorded version")
     detail += f": {diff:,} of {total:,} columns differ; carrying on from the recorded result"
     if key == "builtin" and here != recorded:
-        detail += f" (to recheck exactly: pip install craic=={recorded})"
+        detail += f" (to recheck exactly: pip install craic-msa=={recorded})"
     return stored, "differs", detail
 
 
@@ -827,7 +827,7 @@ def _realign_rows_step(step: Step, r: Recipe, aln: Alignment,
     if stored is None:
         return aln, "failed", "the realignment could not be repeated"
     recorded = step.args[2] if len(step.args) > 2 else "?"
-    hint = (f" (to recheck exactly: pip install craic=={recorded})"
+    hint = (f" (to recheck exactly: pip install craic-msa=={recorded})"
             if recorded != __version__ else "")
     if again is None:
         return stored, "differs", "nothing to realign here; carrying on from the recorded result"

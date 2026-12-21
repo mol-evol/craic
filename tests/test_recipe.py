@@ -347,7 +347,7 @@ def test_a_different_version_reports_the_difference_and_carries_on():
     _, results = recipe.replay(r, recipe.matched_sequences(r, SEQS))
     assert results[0].status in ("checked", "differs")
     if results[0].status == "differs":
-        assert "columns differ" in results[0].detail and "pip install craic==0.0.1" in results[0].detail
+        assert "columns differ" in results[0].detail and "pip install craic-msa==0.0.1" in results[0].detail
     assert all(x.status == "checked" for x in results[1:])
 
 
