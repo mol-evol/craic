@@ -1329,9 +1329,13 @@ function recordRow(entry) {
   row.append(canvas, make("strong", entry.title), facts);
   if (entry.size < 2e6) {
     fetchRecipe(entry).then(({ recipe, frames }) => {
-      const { g, w, h } = fitCanvas(canvas);
-      g.imageSmoothingEnabled = false;
-      g.drawImage(paint(frames.at(-1).state, colours(recipe.alphabet), w * 2, h * 2), 0, 0, w, h);
+      // Painted whenever it is given a size: the page may be behind an open alignment now.
+      new ResizeObserver(() => {
+        const { g, w, h } = fitCanvas(canvas);
+        if (!w) return;
+        g.imageSmoothingEnabled = false;
+        g.drawImage(paint(frames.at(-1).state, colours(recipe.alphabet), w * 2, h * 2), 0, 0, w, h);
+      }).observe(canvas);
       facts.textContent += `. ${recipe.seqs.length} sequences, ${recipe.steps.length} step${recipe.steps.length === 1 ? "" : "s"}`;
     }).catch(() => { facts.textContent += ". This recipe could not be rebuilt"; });
   }
