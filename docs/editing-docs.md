@@ -57,17 +57,18 @@ platform.
 ## Updating the citation
 
 While the paper is under review, CRAIC is cited as the bioRxiv preprint. The citation
-is written out in five places; change all of them together (the test suite checks that
-the first three agree):
+is written out in six places; change all of them together (the test suite checks that
+the first three and the last agree):
 
 1. `craic/__init__.py`: `CITATION`, which the app's About box and copy button use;
 2. `README.md`: the **Citation** section;
 3. `docs/about.md`: the citation and the BibTeX entry below it;
 4. `docs/index.md`: the **Citing CRAIC** box;
 5. `CITATION.cff`: the `preferred-citation` block, which drives GitHub's **Cite this
-   repository** button.
+   repository** button;
+6. `docs/viewer/index.html`: the **Citation** paragraph.
 
-All five give the bioRxiv preprint with its DOI, and `CITATION.cff` has it as
+All six give the bioRxiv preprint with its DOI, and `CITATION.cff` has it as
 `doi:` in `preferred-citation`.
 
 **When the paper is published**, replace the preprint with the journal citation

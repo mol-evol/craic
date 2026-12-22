@@ -28,6 +28,9 @@ tree programs, and `craic replay` makes it again if it is lost.
   it stores. No aligner is run, so this is as quick as opening the alignment.
   Any command that takes an alignment (`craic trim`, `craic mask`, `craic score`)
   takes a `.craic.txt` too.
+- **The [web viewer](viewer/index.html)** opens a recipe in a browser, on a phone or a
+  computer, and plays its steps back. It lists the recipes in the CRAIC community on
+  Zenodo, and opens a saved `.craic.txt` too.
 - `craic align`, `craic trim` and `craic mask` write one beside their output,
   carrying on the input's recipe when it still describes the input.
 - Sessions carry the recipe, and so does the undo history: undoing a step
