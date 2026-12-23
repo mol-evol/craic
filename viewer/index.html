@@ -1,0 +1,1438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CRAIC viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Open a CRAIC recipe and watch its alignment being made, one step at a time.">
+<meta name="author" content="James McInerney">
+<meta name="theme-color" content="#14181d">
+<link rel="canonical" href="https://mol-evol.github.io/craic/viewer/">
+<meta property="og:title" content="CRAIC viewer, by James McInerney">
+<meta property="og:description" content="Open a CRAIC recipe and watch its alignment being made, one step at a time.">
+<meta property="og:url" content="https://mol-evol.github.io/craic/viewer/">
+<meta property="og:image" content="https://mol-evol.github.io/craic/assets/viewer-nucleotide.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CRAIC">
+<link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAMAAAAKE/YAAAAASFBMVEX/mAD+lwBMr1BMrlAhlvNJp01Jpk7zkQHlOTW1cAlNiT1iQxM6Q06VPiEgkesleJslVlMcQ1baNzS+MzF1JygcJCIhHiMUGB2KCWdmAAACiUlEQVR42u3c3W6rQAxFYUpDyA8hCQH6/m96SkR1KoWM3dYa2WHt66n0iaIJY2OKj4ApQIMGDRo0aNCgQYMGDRp0PvRwOVTlY6rDZfi/aDzt6+Ix9f40flvU37rdY7pbPxqjmyXx7G6+Fh2XxLP7+LWoXxLP7t4U3byXz/M+q49vxfO8zep+l0pviB6qMpXt/Q4Z6yKV+v7PH7skuhvt0Jcyncu06FSkc5Iv9O8v9QL6IKAP06K9gN5Pi24C+maHrgR0NS2qBXQ9LeoEdGeHLqXc/07KtGgnBTRo0KBB/xjdNCK6+YyInhaJ6EYX0KD/gmb3AA0a9KrQ0hlx6/GMGPI0HrLuEbLCFLKW96nePr/OXqumMevTtC9A//meVkV1Tw/ntt08pm3Pg3HPRRXV7nFdEs/uq+k+rTNr9unrJpWr4S+i7t7Q/CIObRLdDnbPHgYXer7U5006Z7unPFVUT3mtgG7tei6qqJ6nbdCqk4sqqpPLRgpo0KBBg/5FUV0VVVFdRNt1AkCvE83uARo06FWhVT0Xb2fEkKfxkHWPkBWmkLU8Zc/FWdU0Zn2a9gXoPH1EVfL1XFQdW1Xy9VxUvXGdOVvPRfUWgu7eyNdzUb3voUrGnovqzRpVMvZcVO8wZUTbvS2mSsbjFmjQoEG/AtpykEGVjJ0A0OtEs3uABg16VWi7OZeMZ8SQp/GQdY+QFaaQtTzLOZd8VdOY9WnaF6AdzW4567k4m3Oxm0d01nPxNudiN2Prrefibc7Fbm7cW8/F2ytuoEGDBv0K6Owfj/LWCQD9cmh2D9CgQa8KnfnbYt56Lt7mXLzVPUJWmELW8rJ/W8xdz4U5F9CgQYMGDRo0aNCgQYOOk38pdjln05PzwgAAAABJRU5ErkJggg==">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAMAAAAKE/YAAAAASFBMVEX/mAD+lwBMr1BMrlAhlvNJp01Jpk7zkQHlOTW1cAlNiT1iQxM6Q06VPiEgkesleJslVlMcQ1baNzS+MzF1JygcJCIhHiMUGB2KCWdmAAACiUlEQVR42u3c3W6rQAxFYUpDyA8hCQH6/m96SkR1KoWM3dYa2WHt66n0iaIJY2OKj4ApQIMGDRo0aNCgQYMGDRp0PvRwOVTlY6rDZfi/aDzt6+Ix9f40flvU37rdY7pbPxqjmyXx7G6+Fh2XxLP7+LWoXxLP7t4U3byXz/M+q49vxfO8zep+l0pviB6qMpXt/Q4Z6yKV+v7PH7skuhvt0Jcyncu06FSkc5Iv9O8v9QL6IKAP06K9gN5Pi24C+maHrgR0NS2qBXQ9LeoEdGeHLqXc/07KtGgnBTRo0KBB/xjdNCK6+YyInhaJ6EYX0KD/gmb3AA0a9KrQ0hlx6/GMGPI0HrLuEbLCFLKW96nePr/OXqumMevTtC9A//meVkV1Tw/ntt08pm3Pg3HPRRXV7nFdEs/uq+k+rTNr9unrJpWr4S+i7t7Q/CIObRLdDnbPHgYXer7U5006Z7unPFVUT3mtgG7tei6qqJ6nbdCqk4sqqpPLRgpo0KBBg/5FUV0VVVFdRNt1AkCvE83uARo06FWhVT0Xb2fEkKfxkHWPkBWmkLU8Zc/FWdU0Zn2a9gXoPH1EVfL1XFQdW1Xy9VxUvXGdOVvPRfUWgu7eyNdzUb3voUrGnovqzRpVMvZcVO8wZUTbvS2mSsbjFmjQoEG/AtpykEGVjJ0A0OtEs3uABg16VWi7OZeMZ8SQp/GQdY+QFaaQtTzLOZd8VdOY9WnaF6AdzW4567k4m3Oxm0d01nPxNudiN2Prrefibc7Fbm7cW8/F2ytuoEGDBv0K6Owfj/LWCQD9cmh2D9CgQa8KnfnbYt56Lt7mXLzVPUJWmELW8rJ/W8xdz4U5F9CgQYMGDRo0aNCgQYOOk38pdjln05PzwgAAAABJRU5ErkJggg==">
+<style>
+:root {
+  --slate: #14181d; --panel: #1f252d; --wire: #3a434e; --text: #e6ecf2; --quiet: #98a5b3;
+  --brass: #e9b949;
+  --paper: #f7f9fb; --ink: #1c2833; --pencil: #566574; --feint: #cfdeec; --rule: #d6453d;
+  --line: 28px;
+  --text-face: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --title-face: "Avenir Next Condensed", "Avenir Next", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { background: var(--slate); -webkit-text-size-adjust: 100%; }
+body { color: var(--text); font: 500 17px/1.5 var(--text-face); -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; color: inherit; touch-action: manipulation; }
+button { background: none; border: 0; cursor: pointer; }
+a { color: var(--brass); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+canvas { display: block; width: 100%; height: 100%; }
+h1, h2, h3 { font-family: var(--title-face); font-weight: 700; line-height: 1.05; text-wrap: balance; }
+
+/* ------------------------------------------------------------------ home -- */
+#home { max-width: 1040px; margin: 0 auto; padding-bottom: calc(48px + env(safe-area-inset-bottom)); }
+.bar { display: flex; justify-content: space-between; align-items: center; padding: calc(10px + env(safe-area-inset-top)) 20px 8px; }
+.bar strong { font: 700 21px/1.4 var(--title-face); }
+.bar a { display: block; font-size: 14px; line-height: 21px; text-align: right; text-decoration: none; color: var(--quiet); }
+.bar a:first-child { font-weight: 700; color: var(--text); }
+.bar a:hover { text-decoration: underline; }
+#hero { display: block; width: 100%; height: min(44vh, 380px); }
+.intro { padding: 20px 20px 0; }
+.intro h1 { font-size: clamp(42px, 12vw, 76px); letter-spacing: -.01em; max-width: 9em; }
+.intro p { margin-top: 14px; max-width: 34em; color: var(--quiet); }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.main-action { background: var(--brass); color: #1d1604; font-weight: 700; padding: 13px 22px; border-radius: 999px; }
+.other-action { padding: 13px 20px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--wire); font-weight: 600; }
+.problem { margin: 18px 20px 0; padding: 12px 16px; background: #4a1f1d; border-radius: 6px; }
+/* Who made it: at the foot of the first page, and behind the name in the viewer. */
+#maker { margin-top: 56px; padding: 40px 20px 0; border-top: 1.5px solid var(--wire); }
+.peptide { width: 228px; height: 64px; }
+#maker h2, #about h2 { font-size: 27px; margin-top: 20px; }
+#maker h3, #about h3 { font-size: 21px; margin-top: 26px; }
+#maker p, #about p { margin-top: 6px; color: var(--quiet); max-width: 38em; }
+#maker p .other-action, #about p .other-action { color: var(--text); margin-top: 8px; }
+.citation { overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.elsewhere { list-style: none; padding: 0; margin-top: 16px; }
+.elsewhere a { display: flex; gap: 14px; padding: 9px 0; color: var(--text); text-decoration: none; }
+.elsewhere strong { width: 5.2em; flex: none; color: var(--brass); font-weight: 700; }
+.elsewhere a:hover { text-decoration: underline; }
+#about { margin: auto; width: min(440px, calc(100% - 28px)); max-height: calc(100% - 48px); padding: 26px 22px; overflow-y: auto;
+         background: var(--panel); color: var(--text); border: 0; border-radius: 12px; }
+#about::backdrop { background: rgb(10 13 16 / .72); }
+#about form { position: sticky; top: 0; float: right; margin: -14px -10px 0 0; }
+#busy { position: fixed; z-index: 2; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); translate: -50% 0; padding: 12px 22px;
+        background: var(--paper); color: var(--ink); border-radius: 999px; font-weight: 600; white-space: nowrap; }
+#busy:empty { display: none; }
+.records { padding: 44px 0 0; }
+.records h2 { font-size: 27px; padding: 0 20px; }
+.records > p { padding: 10px 20px 0; color: var(--quiet); }
+.record { display: block; width: 100%; text-align: left; padding: 0; margin-top: 26px; }
+.record canvas { height: 76px; background: var(--panel); }
+.record strong { display: block; padding: 12px 20px 0; font: 700 21px/1.2 var(--title-face); }
+.record span { display: block; padding: 4px 20px 0; font-size: 15px; color: var(--quiet); }
+
+/* ---------------------------------------------------------------- viewer -- */
+#viewer { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+          overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+#viewer header { display: flex; align-items: center; gap: 2px;
+                 padding: env(safe-area-inset-top) calc(6px + env(safe-area-inset-right)) 0 calc(6px + env(safe-area-inset-left)); }
+#viewer header .icon { width: 40px; }
+.names { flex: 1; min-width: 0; padding: 5px 0 3px; }
+#viewer h1 { font-size: 19px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#by { display: block; max-width: 100%; padding: 0 0 6px; font-size: clamp(10.5px, 2.85vw, 13px); line-height: 18px; font-weight: 600; text-align: left;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#by span { color: var(--quiet); }
+.icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; flex: none; }
+.icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#stage { position: relative; min-height: 0; margin-left: env(safe-area-inset-left); }
+#stage canvas { position: absolute; inset: 0; touch-action: none; }
+#tag { position: absolute; left: 50%; bottom: 10px; translate: -50% 0; max-width: calc(100% - 24px); padding: 6px 14px;
+       background: var(--brass); color: #1d1604; border-radius: 999px; font-size: 15px; font-weight: 600;
+       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#tag:empty { display: none; }
+
+/* The recipe is an index card: a red rule under the heading, feint lines below,
+   and every line of writing sitting on one. */
+#card { color: var(--ink); background: var(--paper); border-radius: 10px 10px 0 0; display: flex; flex-direction: column;
+        min-height: 0; max-height: 74vh; padding-bottom: env(safe-area-inset-bottom); }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: 40px;
+       padding: 0 18px; border-bottom: 2px solid var(--rule); font-size: 15px; font-weight: 600; flex: none; }
+.top svg { width: 18px; height: 18px; stroke: var(--pencil); stroke-width: 2.5; fill: none; transition: rotate .25s; }
+.top[aria-expanded="true"] svg { rotate: 180deg; }
+.ruled { background: repeating-linear-gradient(transparent 0 calc(var(--line) - 1px), var(--feint) calc(var(--line) - 1px) var(--line)); }
+#now { padding: 0 18px; height: calc(var(--line) * 4); overflow: hidden; line-height: var(--line); flex: none; touch-action: pan-y; }
+#now h2 { font-size: 23px; line-height: var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 1px; }
+#now .what { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.state { font-size: 15px; color: #1f7a4d; font-weight: 600; }
+.state.bad { color: #b3261e; }
+#whole { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 18px calc(var(--line) - 1px); line-height: var(--line);
+         font-size: 15px; background-attachment: local; min-height: 0; }
+#whole ol { list-style: none; padding: 0; }
+#whole li button { display: flex; gap: 10px; width: 100%; text-align: left; font-weight: 600; line-height: var(--line); padding: 0; }
+#whole li button span:first-child { width: 1.4em; flex: none; color: var(--pencil); }
+#whole li button span:last-child { margin-left: auto; color: #1f7a4d; }
+#whole li button .bad { color: #b3261e !important; }
+#whole li[aria-current] button { color: var(--rule); }
+#whole h3 { font-size: 19px; line-height: var(--line); padding-top: var(--line); }
+#whole code { font: 13px/var(--line) ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#whole a { color: #1558a6; }
+#whole .links { display: flex; flex-wrap: wrap; gap: 0 22px; }
+#whole .links button, #whole .links a { padding: 0; line-height: var(--line); font-weight: 600; color: #1558a6; text-decoration: underline; text-underline-offset: 3px; }
+.controls { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; padding: 6px 12px 10px; flex: none; }
+.controls .icon { width: 56px; height: 52px; }
+.controls .icon svg { width: 28px; height: 28px; }
+.controls button:disabled { opacity: .28; cursor: default; }
+#play { justify-self: center; display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--paper);
+        font-weight: 700; padding: 0 28px; height: 50px; border-radius: 999px; }
+#play svg { width: 16px; height: 16px; fill: currentColor; }
+#scrub { -webkit-appearance: none; appearance: none; display: block; width: calc(100% - 36px); height: 32px; margin: 4px 18px 0; background: none; flex: none; }
+#scrub::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--rule) var(--done, 0%), var(--feint) 0); }
+#scrub::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--rule) var(--done, 0%), var(--feint) 0); }
+#scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: var(--rule); border: 4px solid var(--paper); box-shadow: 0 1px 4px rgb(28 40 51 / .45); }
+#scrub::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--rule); border: 4px solid var(--paper); box-shadow: 0 1px 4px rgb(28 40 51 / .45); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* A phone on its side, or a bigger screen: the card stands beside the alignment. */
+@media (orientation: landscape) and (max-height: 520px), (min-width: 860px) {
+  #viewer { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(290px, 34vw, 390px); }
+  #viewer header { grid-column: 1 / -1; }
+  #card { max-height: none; border-radius: 10px 0 0 0; padding-right: env(safe-area-inset-right); }
+  #whole[hidden] { display: block !important; flex: 1; }
+  #whole { flex: 1; }
+  .top svg { display: none; }
+  .top { pointer-events: none; }
+  #whole { order: 1; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #now h2 { font-size: 20px; }
+  .state, #whole { font-size: 14px; }
+}
+@media (min-width: 860px) {
+  .intro { padding-top: 32px; }
+  .record canvas { border-radius: 6px; }
+  .records h2, .records > p, .record strong, .record span, .intro, .bar, #maker { padding-left: 0; padding-right: 0; }
+  #home { padding-left: 24px; padding-right: 24px; }
+}
+.preview body { overflow: hidden; }
+.preview #hero { height: calc(100vh - 62px); }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<main id="home">
+  <div class="bar"><strong>CRAIC viewer</strong><p><a href="https://mol-evol.github.io/">James McInerney</a><a href="https://bsky.app/profile/jomcinerney.bsky.social">@jomcinerney.bsky.social</a></p></div>
+  <button id="hero" aria-label="Play the example"><canvas></canvas></button>
+  <div class="intro">
+    <h1>Watch an alignment being made</h1>
+    <p>A CRAIC recipe holds the sequences and every step that aligned them. Open one to rebuild its alignment here and play the steps back.</p>
+    <div class="actions">
+      <button class="main-action" id="try">Play the example</button>
+      <button class="other-action" id="open">Open a .craic.txt file</button>
+      <input type="file" id="file" accept=".txt,text/plain" hidden>
+    </div>
+  </div>
+  <p class="problem" id="problem" role="alert" hidden></p>
+  <section class="records">
+    <h2>Deposited on Zenodo</h2>
+    <p id="list-note">Loading the CRAIC community…</p>
+    <div id="list"></div>
+    <p id="more-line" hidden><button class="other-action" id="more">Show more</button></p>
+    <p>To add an alignment, upload its .craic.txt file to the <a href="https://zenodo.org/communities/craic">CRAIC community</a>. The files are made by <a href="../">CRAIC</a>.</p>
+  </section>
+  <section id="maker"></section>
+</main>
+
+<template id="credit">
+  <canvas class="peptide" role="img" aria-label="James McInerney, spelled in amino acids"></canvas>
+  <h2>Made by James McInerney</h2>
+  <p>Professor of Evolutionary Biology, University of Liverpool</p>
+  <ul class="elsewhere">
+    <li><a rel="me" href="https://bsky.app/profile/jomcinerney.bsky.social"><strong>Bluesky</strong> @jomcinerney.bsky.social</a></li>
+    <li><a href="https://mol-evol.github.io/"><strong>Website</strong> mol-evol.github.io</a></li>
+    <li><a rel="me" href="https://github.com/mol-evol"><strong>GitHub</strong> mol-evol</a></li>
+    <li><a href="https://profmcinerney.substack.com"><strong>Substack</strong> profmcinerney</a></li>
+    <li><a href="https://orcid.org/0000-0003-1885-2503"><strong>ORCID</strong> 0000-0003-1885-2503</a></li>
+  </ul>
+  <h3>CRAIC</h3>
+  <p>The desktop program that makes these recipes is free and open source. <a href="https://mol-evol.github.io/craic/">Get CRAIC</a></p>
+  <h3>Citation</h3>
+  <p class="citation">McInerney JO. 2026. CRAIC: interactive interrogation of multiple sequence alignment uncertainty. bioRxiv 2026.10.01.756022. <a href="https://doi.org/10.64898/2026.10.01.756022">https://doi.org/10.64898/2026.10.01.756022</a></p>
+  <p><button class="other-action" data-copy>Copy the citation</button></p>
+</template>
+
+<output id="busy"></output>
+
+<main id="viewer" hidden>
+  <header>
+    <button class="icon" id="home-button" aria-label="Back to the list"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="names">
+      <h1 id="name"></h1>
+      <button id="by">James McInerney <span>@jomcinerney.bsky.social</span></button>
+    </div>
+    <button class="icon" id="photo" aria-label="Save a picture"><svg viewBox="0 0 24 24"><path d="M4 7h3.5L9 4.5h6L16.5 7H20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg></button>
+    <button class="icon" id="share" aria-label="Share this step"><svg viewBox="0 0 24 24"><path d="M12 15V3m-4 4l4-4 4 4M6 11H5v10h14V11h-1"/></svg></button>
+  </header>
+  <div id="stage"><canvas role="img" aria-label="The alignment"></canvas><output id="tag"></output></div>
+  <section id="card" aria-label="The recipe">
+    <button class="top" id="top" aria-expanded="false" aria-controls="whole"><span id="count"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
+    <div id="now" class="ruled" aria-live="polite"><h2></h2><p class="what"></p><p class="state"></p></div>
+    <div id="whole" class="ruled" hidden></div>
+    <input type="range" id="scrub" min="0" step="1" aria-label="Step">
+    <div class="controls">
+      <button class="icon" id="back" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="play"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1l12 7-12 7z"/></svg><span>Play</span></button>
+      <button class="icon" id="next" aria-label="Next step"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </section>
+</main>
+
+<dialog id="about" aria-label="About the CRAIC viewer">
+  <form method="dialog"><button class="icon" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+  <div id="about-credit"></div>
+</dialog>
+
+<script type="text/plain" id="example">
+#CRAIC recipe 1
+#made CRAIC 0.6.0 2026-12-22
+#in dna file coding_genes.fasta
+#seq 1 141 9dfdaa76 gene_1
+#seq 2 153 1d3a7b8f gene_2
+#seq 3 150 83d1fff5 gene_3
+#seq 4 147 92b99704 gene_4
+#seq 5 141 5830573c gene_5
+#seq 6 153 6adfcb8c gene_6
+#seq 7 156 df268791 gene_7
+#seq 8 156 0307712c gene_8
+#seq 9 159 a5247737 gene_9
+#seq 10 159 515d95a8 gene_10
+#seq 11 138 886a9433 gene_11
+#seq 12 147 5ee94d35 gene_12
+#seq 13 156 b404a557 gene_13
+#seq 14 138 1a72c516 gene_14
+#seq 15 156 32ba1b1a gene_15
+#seq 16 153 fc57e1c9 gene_16
+#key A  aligned all the sequences: engine version settings
+#key R  realigned a block of columns, choosing one of several alternatives: columns engine version settings from=alternatives-offered
+#key N  nudged one residue (- left, + right): sequence residue steps
+#key O  reordered the sequences: method order
+#key K  masked (+), unmasked (-) or cleared (0) residues: +|-|0 sequence:residues... [rule=...]
+#key T  trimmed or masked a copy for export (k kept, d dropped): method [thr=threshold] keep=kept-columns
+#key =  the result stored for one sequence: its number, then runs of residues (r) and gaps (g)
+A builtin 0.6.0 effort=med gaps=trained delta= epsilon= consistency_iters= refine_iters= weights=false  @61663be9
+= 1 30r1g36r9g2r9g1r1g3r15g1r2g1r3g1r1g1r6g65r
+= 2 30r1g39r6g3r3g6r1g3r8g3r4g1r2g1r3g1r1g1r6g65r
+= 3 30r1g41r3g3r9g1r1g2r23g3r1g70r
+= 4 30r1g39r6g3r6g3r1g3r15g1r2g1r3g1r1g1r6g65r
+= 5 26r1g40r9g2r9g1r1g3r15g1r2g1r3g1r1g1r6g65r
+= 6 30r1g39r6g3r3g6r1g3r15g1r2g5r1g1r6g65r
+= 7 30r1g47r9g1r1g3r15g1r2g1r3g1r1g72r
+= 8 30r1g41r3g4r6g3r1g4r5g5r4g1r2g1r3g1r1g1r6g65r
+= 9 30r1g41r3g4r6g3r1g4r5g5r4g1r2g5r1g1r6g65r
+= 10 30r1g37r9g1r9g24r3g1r1g1r6g65r
+= 11 30r1g36r9g2r9g1r1g2r23g1r1g1r6g65r
+= 12 30r1g37r9g1r9g1r1g4r5g6r3g1r6g1r1g1r6g65r
+= 13 30r1g39r6g3r3g6r1g3r8g4r1g3r2g1r3g1r1g1r6g65r
+= 14 30r1g37r9g2r6g1r24g1r3g1r1g1r6g65r
+= 15 30r1g39r6g3r6g3r1g4r5g6r3g1r2g2r1g2r1g1r6g65r
+= 16 30r1g39r6g12r1g3r15g1r2g1r3g1r1g1r6g65r
+R 93-116 mafft 7.505 from=mafft,builtin@0.05,prank,clustalw,clustalo,builtin@0.01,muscle  @0d344b59
+= 1 8g3r11g
+= 2 8g6r8g
+= 3 10g2r10g
+= 4 5g3r14g
+= 5 8g3r11g
+= 6 5g6r11g
+= 7 8g3r11g
+= 8 1r2g8r11g
+= 9 5g12r5g
+= 10 11r2g9r
+= 11 10g1r11g
+= 12 5g6r2g3r6g
+= 13 8g9r5g
+= 14 5g2r15g
+= 15 5g6r2g4r3g2r
+= 16 8g3r11g
+O similarity 1,5,3,11,9,8,16,6,2,15,14,4,13,7,12,10  @cad21946
+N 14 71 -7  @5493fca7
+N 4 81 +3  @a15399a4
+K + 1:67 2:71,85-87 3:73-74,78-81 4:70-71,78-81 5:30,67 6:81 7:76-77,85 8:69,73-74,78-81,85-88 9:67-69,73-74,80,82-83,85,87 10:68-69,71-73,79-82,84,94 11:66 12:67,78,81 13:70-71,80,84,88-90 14:68-72 15:67-71,75,77,83-84 16:71,81-85 'rule=match_probability<0.35'  @a15399a4
+T 'trimAl gappyout' keep=30k1d37k8d2k9d1k1d3k8d3k11d1k6d65k  @d9995776
+#end d9995776c48c36dd8134daa20d3118ce10a5ea37cd2ace83a8658a130f4f0d2e
+#sequences
+>gene_1
+ATGAAAGCTATTTTAGTTAATTTATTAGAAGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTAGGTAATGCTATGAATCCTCAACGTCCTACTGTTTGGTATGCTTGTGATGAATTT
+GGTCATATTAAATTAATGAAT
+>gene_2
+ATGAAAGCTATTTTAGTTACTTTATTAGCTGGTGTTTCTCCTTTAGAATTTGGTCATATT
+AAATTATCTGCTGCTTCTAATGCTAATATGAATCCTCAACGTTCTACTGTTTGGTATGCT
+TGTGATGAATTTGGTCATATTAAATTAATGAAT
+>gene_3
+ATGAAAGCTATTTTAGTTACTTTATTAGCTGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTAACTCAAGGTAATAATGGTTTAAATCCTCAACGTTCTACTGTTTGGTATGCTTGT
+GATGAATTTGGTCATATTAAATTAATGAAT
+>gene_4
+ATGAAAGCTATTTTATGGACTTTATTAGCTGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTAAATGCTCCTAATAATATGAATCCTCAACGTTCTACTGTTTGGTATGCTTGTGAT
+GAATTTGGTCATATTAAATTAATGAAT
+>gene_5
+ATGAAAGCTATTTTAGTTACTTTAATGATGGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTAGGTAATACTATGAATTATCAACGTTCTACTGTTTGGTATGCTTGTGATGAATTT
+GGTCATATTAAATTAATGAAT
+>gene_6
+ATGAAAGCTGTTTTAGTTACTTTATTAGCTGGTGTTTCTCCTGATGAATTTGGTCATTGG
+AAATTATCTGCTCCTTCTAATAATGCTATGAATCCTCAACGTTCTACTGTTTGGTATGCT
+TGTGATGAATTTGGTCATTGTAAATTAATGAAT
+>gene_7
+ATGAAAGCTATTTTAGTTACTTTATTAGCTGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTAACTGGTGGTGGTAATTCTACTGGTTTAAATCCTCAACGTTCTACTGTTTGGTCT
+GCTTGTGATGAATTTGGTGAAATTAAATTAATGAAT
+>gene_8
+ATGAAAGTTATTTTAGTTACTTTATTAGCTGGTGTTTGGCCTGATGAATTTGGTCATATT
+AAATTAAATCAAACTGCTGGTGGTGCTTCTATGAATCCTCAACGTTCTACTGTTTGGTAT
+GCTTGTGATGAATTTGGTCATATTAAATTAATGAAT
+>gene_9
+ATGAAAGCTATTTTAGTTACTGGTTTAGCTGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTACAACAAAATTCTAATGGTGCTACTAATATGAATCCTCAACGTTCTACTGTTTGG
+TATGCTTGTGATGAATTTGGTCATATTAAATTAATGAAT
+>gene_10
+ATGAAAGCTATTTTAGTTACTTTATTAGCTGGTGTTTCTCCTGATGAATTTGGTCATATT
+TATTTAGCTCAATCTCAAAATGCTCAACAAACTAAAAATCCTCAACGTTCTACTGTTTGG
+TATGCTTGTGATGAATTTGGTCATATTAAATTAATGAAT
+>gene_11
+ATGAAAGCTATTTTAGTTACTTTATTAGCTGGTGTTTCTCCTAAAGAATTTGGTGCTATT
+AAATGTGGTAATATGAATCCTCAACGTTCTACTGTTTGGTATGCTTGTGATGAATTTGGT
+CATATTAAATTAATGAAT
+>gene_12
+ATGAAAGCTATTTGGGTTACTTTATTAGCTGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTAGGTAATCAAGCTCAAATGAATCCTCAACGTTCTACTGTTTGGTATGCTTGTTTA
+GAATTTGGTCATATTAAATTAGAAAAT
+>gene_13
+ATGAAAGCTATTTTAGTTACTTTATTAGCTGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTACCTACTCAATCTAATCCTAATAATATGAATCCTCAACGTTCTACTGTTTGGTGG
+GCTCGTGATGAATTTGGTCATATTAAATTAATGAAT
+>gene_14
+ATGAAAGCTATTTTATGTACTTTATTAGCTGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTAGCTCAAATGAATCCTCAACGTTCTACTGTTTGGTATGCTTGTATTGAATTTGGT
+CATATTAAATTAATGAAT
+>gene_15
+ATGAAAGCTATTTTAGTTACTTTATTAGCTGGTGTTTCTTTTGATGAAGGTGGTCATATT
+AAATTAGGTACTTCTAATTCTGCTCAATCTATGAATCAACAACGTTCTACTGTTTGGTAT
+GCTTGTGATGAATTTGGTCATATTAAATTAATGAAT
+>gene_16
+ATGTGGGCTACTTTAGTTACTTTATTAGCTGGTGTTTCTCCTGATGAATTTGGTCATATT
+AAATTAGCTGCTGGTCAACCTCAAACTATGAATCCTCAACGTTCTACTGTTTGGTATGCT
+TGTGATGAATTTGGTCATATTAAATTAATGAAT
+</script>
+<script src="recipe.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const mix = (a, b, p) => a + (b - a) * p;
+const ease = p => (p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+// -------------------------------------------------------------------- colour --
+// The desktop app's colours (craic/gui/colors.py).
+
+const NUCLEOTIDES = { A: "#4CAF50", C: "#2196F3", G: "#FF9800", T: "#E53935", U: "#E53935", N: "#6b7682" };
+const AMINO_ACIDS = Object.fromEntries([["AVLIMFWY", "#2d7dd2"], ["G", "#f4a259"], ["P", "#e8c547"],
+  ["STNQ", "#3bb273"], ["KRH", "#e15554"], ["DE", "#9d4edd"], ["C", "#e0b1cb"], ["X", "#5a6470"]]
+  .flatMap(([letters, colour]) => [...letters].map(c => [c, colour])));
+const OTHER = "#4a5561", MASKED = "#39414b", WIRE = "#3a434e", GROUND = "#14181d", BRASS = "#e9b949";
+const GAP = 45;                                   // the character code of "-"
+
+/** Character code -> colour, for one alphabet. */
+function colours(alphabet) {
+  const map = alphabet === "protein" ? AMINO_ACIDS : NUCLEOTIDES;
+  return Array.from({ length: 128 }, (_, i) => map[String.fromCharCode(i).toUpperCase()] ?? OTHER);
+}
+
+const rgba = hex => 0xff000000 | (parseInt(hex.slice(5, 7), 16) << 16)
+  | (parseInt(hex.slice(3, 5), 16) << 8) | parseInt(hex.slice(1, 3), 16);
+
+/** Paint columns [c0, c1) of rows [r0, r1), sampled down to at most w x h pixels. */
+function paint(state, palette, w, h, c0 = 0, c1 = state.rows[0].length, r0 = 0, r1 = state.rows.length) {
+  w = Math.max(1, Math.min(Math.round(w), c1 - c0));
+  h = Math.max(1, Math.min(Math.round(h), r1 - r0));
+  const image = new ImageData(w, h), px = new Uint32Array(image.data.buffer);
+  const ink = palette.map(rgba), gap = rgba("#1f252d");
+  for (let y = 0; y < h; y++) {
+    const row = state.rows[r0 + Math.floor((y + .5) * (r1 - r0) / h)];
+    for (let x = 0; x < w; x++) {
+      const code = row.charCodeAt(c0 + Math.floor((x + .5) * (c1 - c0) / w));
+      px[y * w + x] = code === GAP ? gap : ink[code & 127];
+    }
+  }
+  const canvas = new OffscreenCanvas(w, h);
+  canvas.getContext("2d").putImageData(image, 0, 0);
+  return canvas;
+}
+
+/** Match a canvas to its size on the page. Returns its context, in CSS pixels. */
+function fitCanvas(canvas) {
+  const scale = Math.min(3, devicePixelRatio || 1), { clientWidth: w, clientHeight: h } = canvas;
+  if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+  }
+  const g = canvas.getContext("2d");
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  return { g, w, h, scale };
+}
+
+// ---------------------------------------------------------------- the frames --
+// What the stage needs to know about a frame beyond its rows, worked out once.
+
+/** The column of every residue, by its number in the whole sequence. A residue that
+ * was trimmed away has ~(the column after it), so the list still runs left to right. */
+function residueColumns(row, origin, total) {
+  const at = new Int32Array(total);
+  let next = 0, n = 0;
+  for (let c = 0; c < row.length; c++) {
+    if (row.charCodeAt(c) === GAP) continue;
+    const residue = origin ? origin[n] : n;
+    while (next < residue) at[next++] = ~c;
+    at[next++] = c;
+    n++;
+  }
+  while (next < total) at[next++] = ~row.length;
+  return at;
+}
+
+function look(frame, r) {
+  if (frame.look) return frame.look;
+  const { ids, rows, origin, mask } = frame.state;
+  const columns = new Map(ids.map((id, i) => [id, residueColumns(rows[i], origin[i], r.lengths.get(id))]));
+  const L = rows[0].length, keys = new Int32Array(L), cover = new Float32Array(L);
+  const counts = Array.from({ length: L }, () => null);
+  ids.forEach((id, i) => {
+    const row = rows[i], seq = r.number.get(id);
+    let n = 0;
+    for (let c = 0; c < L; c++) {
+      const code = row.charCodeAt(c) & 95;
+      if (row.charCodeAt(c) === GAP) continue;
+      const residue = origin[i] ? origin[i][n] : n;
+      keys[c] = (keys[c] + Math.imul(seq * 73856093 ^ (residue + 1) * 19349663, 83492791)) | 0;
+      const tally = counts[c] ??= {};
+      cover[c] = Math.max(cover[c], (tally[code] = (tally[code] ?? 0) + 1) / ids.length);
+      n++;
+    }
+  });
+  // Masked residues, by their number in the whole sequence: those marked now, and
+  // those a trimmed copy wrote as N or X.
+  const hidden = new Map(ids.map((id, i) => {
+    const whole = r.residues.get(id), marked = mask.get(id), set = new Set();
+    let left = 0;                                 // the mask counts the residues that are left
+    columns.get(id).forEach((c, n) => {
+      if (c >= 0 && (marked?.has(left++) || rows[i][c].toUpperCase() !== whole[n])) set.add(n);
+    });
+    return [id, set];
+  }));
+  return frame.look = { L, n: ids.length, columns, keys, cover, hidden,
+                        place: new Map(ids.map((id, i) => [id, i])) };
+}
+
+/** The columns of `b` that line up different residues from every column of `a`. */
+function changedColumns(a, b) {
+  const before = new Set(a.keys);
+  return Array.from(b.keys, (_, c) => c).filter(c => !before.has(b.keys[c]));
+}
+
+/** The sequences that differ between two frames. */
+function movedRows(a, b) {
+  return new Set([...b.columns.keys()].filter(id => a.place.get(id) !== b.place.get(id)
+    || a.hidden.get(id).size !== b.hidden.get(id).size
+    || a.columns.get(id).some((c, n) => c !== b.columns.get(id)[n])));
+}
+
+// ----------------------------------------------------------------- the stage --
+// Each sequence is a wire and its residues are beads on it. The view is `x`, the
+// column at the left edge, `y`, the row at the top, and `w`, the width of a column.
+
+class Stage {
+  constructor(canvas, { bare = false } = {}) {
+    Object.assign(this, { canvas, bare, frames: [], at: 0, view: { x: 0, y: 0, w: 4 }, selected: null,
+                          moved: new Set(), byHand: false, ontouch() {} });
+    new ResizeObserver(() => { if (this.frames.length) this.resized(); }).observe(canvas);
+    if (!bare) this.listen();
+  }
+
+  load(frames, recipe) {
+    Object.assign(this, { frames, recipe, palette: colours(recipe.alphabet), selected: null, motion: null });
+    const g = this.canvas.getContext("2d");
+    g.font = `700 13px ${getComputedStyle(document.body).fontFamily}`;
+    const widest = Math.max(...recipe.seqs.map(s => g.measureText(s.name).width));
+    this.names = this.bare ? 0 : Math.ceil(Math.min(widest, 96)) + 14;
+  }
+
+  get frame() { return this.frames[this.at]; }
+  get look() { return look(this.frame, this.recipe); }
+
+  /** Where the beads go when columns are `w` wide: below the overview, ruler and
+   * skyline, and right of the names, which make way once the rows are too low for them. */
+  box(w = this.view.w, n = this.look.n) {
+    const { clientWidth: width } = this.canvas;
+    if (this.bare) return { left: 14, top: 14, w: width - 28, h: this.height() };
+    const left = mix(10, this.names, clamp((this.rowHeight(w, n) - 6.5) / 2.5, 0, 1));
+    return { left, top: 72, w: width - left - 6, h: this.height() };
+  }
+  height() { return this.canvas.clientHeight - (this.bare ? 28 : 78); }
+  rowHeight(w, n = this.look.n) {
+    return Math.max(w * 1.2, clamp(this.height() / n, 2, this.bare ? 26 : 32));
+  }
+  /** The column width that fits the whole alignment. */
+  narrowest(k = this.look) {
+    const w = this.canvas.clientWidth / k.L;
+    return Math.min(22, this.box(w, k.n).w / k.L);
+  }
+
+  settle(v, k = this.look) {
+    v.w = clamp(v.w, this.narrowest(k), 34);
+    const box = this.box(v.w, k.n);
+    const across = box.w / v.w, down = box.h / this.rowHeight(v.w, k.n);
+    v.x = across >= k.L ? (k.L - across) / 2 : clamp(v.x, 0, k.L - across);
+    v.y = down >= k.n ? (this.bare ? (k.n - down) / 2 : 0) : clamp(v.y, 0, k.n - down);
+    return v;
+  }
+  /** Turning the phone keeps a view that was chosen by hand, and refits any other. */
+  resized() {
+    this.finish();
+    this.view = this.byHand ? this.settle(this.view) : this.viewOf(this.at);
+    this.draw();
+  }
+
+  /** The view for a step: close on what moved, or the whole alignment. */
+  viewOf(i) {
+    const { step } = this.frames[i], k = look(this.frames[i], this.recipe), box = this.box(12, k.n);
+    const before = this.frames[i - 1] && look(this.frames[i - 1], this.recipe);
+    const span = step && before && this.span(step, before, k);
+    const chosen = this.selected && k.columns.get(this.selected.id);
+    if (!span && chosen && this.view.w > this.narrowest() * 1.5) {
+      const c = Math.abs(chosen[this.selected.n]);
+      return this.settle({ x: c - box.w / this.view.w / 2, y: this.view.y, w: this.view.w }, k);
+    }
+    if (!span) return this.settle({ x: 0, y: 0, w: 0 }, k);
+    const least = clamp(box.w / 15, 24, 60);                   // letters stay readable
+    let w = box.w / Math.max(least, span.c1 - span.c0 + 10);
+    if (this.bare) w = Math.min(w, this.height() / k.n / 1.2);  // every sequence in the picture
+    const wide = box.w / w;
+    return this.settle({ x: (span.c0 + span.c1 - wide) / 2, w,
+                         y: span.row == null ? 0 : span.row - box.h / this.rowHeight(w, k.n) / 2 }, k);
+  }
+  span(step, a, b) {
+    const r = this.recipe, args = step.args, id = n => r.seqs[n - 1].name;
+    if (step.code === "N") {
+      const name = id(args[0]), state = this.frames[this.frames.findIndex(f => f.step === step) - 1].state;
+      const origin = state.origin[state.ids.indexOf(name)], n = args[1] - 1, k = origin ? origin[n] : n;
+      const ends = [a.columns.get(name)[k], b.columns.get(name)[k]].sort((x, y) => x - y);
+      return { c0: ends[0], c1: ends[1] + 1, row: b.place.get(name) };
+    }
+    if (step.code === "R" || step.code === "Q") {
+      const c0 = parseInt(args[0]) - 1;
+      return { c0, c1: c0 + CraicRecipe.unruns(step.stored.values().next().value, "r").length };
+    }
+    if (step.code === "S") {
+      const c = args[1] - 1, far = c + args[2] * (args.includes("unit=3") ? 3 : 1);
+      return { c0: Math.min(c, far), c1: Math.max(c, far) + 1, row: b.place.get(id(parseInt(args[0]))) };
+    }
+    if (step.code === "K") {                                    // where most of the masks went
+      const at = [...b.columns].flatMap(([name, columns]) => [...columns].filter((c, n) =>
+        a.hidden.get(name).has(n) !== b.hidden.get(name).has(n))).sort((x, y) => x - y);
+      const c = at[at.length >> 1];
+      return at.length ? { c0: c - 12, c1: c + 12 } : null;
+    }
+    if (step.code === "G" || step.code === "X") return { c0: args[0] - 1, c1: Number(args[0]) };
+    return null;
+  }
+
+  /** Show a frame at once. */
+  jump(i) {
+    this.finish();
+    this.at = i;
+    this.changed = this.changesAt(i);
+    this.view = this.viewOf(i);
+    this.byHand = false;
+    this.draw();
+  }
+  changesAt(i) { return i ? changedColumns(look(this.frames[i - 1], this.recipe), look(this.frames[i], this.recipe)) : []; }
+
+  /** Move to a frame. The view goes first, then the beads slide, row by row. */
+  go(i) {
+    if (still.matches || i === this.at) { this.jump(i); return Promise.resolve(); }
+    this.finish();
+    const from = this.at, to = { ...this.viewOf(i) }, start = { ...this.view };
+    this.at = i;
+    this.byHand = false;
+    this.changed = this.changesAt(i);
+    this.moved = movedRows(look(this.frames[from], this.recipe), this.look);
+    const long = ["A", "E", "O", "T"].includes(this.frames[Math.max(from, i)].step?.code);
+    return this.run({ from, start, to, beads: long ? 1500 : 1000, lead: 420 });
+  }
+
+  /** Every bead hops as a wave crosses the alignment. */
+  wave() { return still.matches ? Promise.resolve() : this.run({ wave: true, lead: 0, beads: 1900 }); }
+
+  run(motion) {
+    return new Promise(done => {
+      this.motion = { ...motion, done, t0: performance.now() };
+      this.draw();
+    });
+  }
+  finish() {
+    const m = this.motion;
+    if (!m) return;
+    this.motion = null;
+    if (m.to) this.view = m.to;
+    this.rowOf = null;
+    m.done();
+  }
+
+  draw() {
+    if (!this.pending) this.pending = requestAnimationFrame(now => { this.pending = 0; this.render(now); });
+  }
+
+  render(now) {
+    if (!this.frames.length || !this.canvas.clientWidth) return;
+    const { g, w, h, scale } = fitCanvas(this.canvas);
+    let box = this.box();
+    g.clearRect(0, 0, w, h);
+    const m = this.motion, t = m ? now - m.t0 : 0;
+    let slide = 1;
+    if (m && !m.wave) {
+      const p = ease(clamp(t / (m.lead + 260), 0, 1)), a = m.start, b = m.to;
+      const cw = a.w * (b.w / a.w) ** p, half = w => this.box(w).w / w / 2;
+      const centre = mix(a.x + half(a.w), b.x + half(b.w), p);
+      this.view = { w: cw, x: centre - half(cw), y: mix(a.y, b.y, p) };
+      box = this.box();
+      slide = clamp((t - m.lead) / m.beads, 0, 1);
+    }
+    g.save();
+    g.beginPath(); g.rect(box.left - (this.bare ? 14 : 0), box.top - (this.bare ? 14 : 2), box.w + 28, box.h + 28); g.clip();
+    if (m && !m.wave) this.moving(g, box, this.frames[m.from], slide, scale);
+    else this.resting(g, box, scale, m ? t / m.beads : null);
+    g.restore();
+    if (!this.bare) this.furniture(g, box, w);
+    if (m && t >= m.lead + m.beads) this.finish();
+    if (this.motion || this.glide) this.draw();
+  }
+
+  /** A strip of beads, one for each letter, drawn at the size now in use. */
+  sprites(bw, bh, scale) {
+    const key = `${bw}|${bh}|${this.recipe.alphabet}`;
+    if (this.sheet?.key === key) return this.sheet;
+    const pw = Math.ceil(bw * scale), ph = Math.ceil(bh * scale);
+    const canvas = new OffscreenCanvas(pw * 27, ph), s = canvas.getContext("2d");
+    s.font = `700 ${Math.min(ph * .66, pw * .92)}px "Avenir Next", system-ui, sans-serif`;
+    s.textAlign = "center"; s.textBaseline = "middle";
+    for (let i = 0; i < 27; i++) {                              // 26 is a letter's blank back
+      const x = i * pw, inset = Math.min(1.2, pw * .05);
+      s.fillStyle = i === 26 ? MASKED : this.palette[65 + i];
+      s.beginPath(); s.roundRect(x + inset, inset, pw - 2 * inset, ph - 2 * inset, Math.min(pw, ph) * .2); s.fill();
+      if (bw < 9 || i === 26) continue;
+      s.fillStyle = "rgb(10 14 18 / .82)";
+      s.fillText(String.fromCharCode(65 + i), x + pw / 2, ph * .54);
+    }
+    return this.sheet = { key, canvas, pw, ph };
+  }
+
+  bead(g, sheet, code, x, y, bw, bh, hidden) {
+    const letter = code & 95, i = letter >= 65 && letter <= 90 ? letter - 65 : 23;
+    if (sheet) {
+      g.drawImage(sheet.canvas, (hidden ? 26 : i) * sheet.pw, 0, sheet.pw, sheet.ph, x, y, bw, bh);
+    } else {
+      g.fillStyle = hidden ? MASKED : this.palette[code & 127];
+      g.fillRect(x, y + bh * .06, Math.max(bw * .9, .7), bh * .88);
+    }
+  }
+  wire(g, x0, x1, y, rh) {
+    g.fillStyle = WIRE;
+    g.fillRect(x0, y + rh / 2 - .75, Math.max(0, x1 - x0), 1.5);
+  }
+
+  /** The alignment standing still, or hopping as the wave passes. */
+  resting(g, box, scale, wave) {
+    const { x, y, w } = this.view, rh = this.rowHeight(w), k = this.look, { rows, ids } = this.frame.state;
+    const c0 = Math.max(0, Math.floor(x)), c1 = Math.min(k.L, Math.ceil(x + (box.w + 20) / w));
+    const r0 = Math.max(0, Math.floor(y)), r1 = Math.min(k.n, Math.ceil(y + (box.h + 20) / rh));
+    const X = c => box.left + (c - x) * w, Y = r => box.top + (r - y) * rh;
+    if ((c1 - c0) * (r1 - r0) > 14000) {                        // too many to draw one by one
+      g.imageSmoothingEnabled = false;
+      g.drawImage(paint(this.frame.state, this.palette, box.w * scale, box.h * scale, c0, c1, r0, r1),
+                  X(c0), Y(r0), (c1 - c0) * w, (r1 - r0) * rh);
+      return;
+    }
+    const sheet = w >= 5 ? this.sprites(w, rh, scale) : null;
+    const snap = v => Math.round(v * scale) / scale;
+    for (let r = r0; r < r1; r++) {
+      const row = rows[r], top = snap(Y(r)), hidden = k.hidden.get(ids[r]), at = hidden && this.numbers(r);
+      this.wire(g, X(c0), X(c1), top, rh);
+      for (let c = c0; c < c1; c++) {
+        const code = row.charCodeAt(c);
+        if (code === GAP) continue;
+        let hop = 0;
+        if (wave !== null) {
+          const q = (wave * 1.35 - (c - x) / (box.w / w) - r / k.n * .12) / .2;
+          if (q > 0 && q < 1) hop = Math.sin(Math.PI * q) * rh * .55;
+        }
+        const left = snap(X(c));
+        this.bead(g, sheet, code, left, top - hop, snap(X(c + 1)) - left, rh, hidden?.has(at[c]));
+      }
+    }
+    if (this.selected) this.ring(g, X, Y, w, rh);
+  }
+  /** Column -> residue number, for one row. */
+  numbers(r) {
+    const { rows, ids } = this.frame.state, at = this.look.columns.get(ids[r]), out = [];
+    if (rows[r]) at.forEach((c, n) => { if (c >= 0) out[c] = n; });
+    return out;
+  }
+  ring(g, X, Y, w, rh) {
+    const c = this.look.columns.get(this.selected.id)[this.selected.n], r = this.look.place.get(this.selected.id);
+    if (c < 0) return;
+    g.strokeStyle = "#fff"; g.lineWidth = 2.5;
+    g.beginPath(); g.roundRect(X(c) - 2, Y(r) - 2, w + 4, rh + 4, Math.min(w, rh) * .25 + 2); g.stroke();
+  }
+
+  /** The beads part-way between two frames. */
+  moving(g, box, before, p, scale) {
+    // Trimming hides residues, so whichever frame still has them all supplies the letters.
+    const { x, y, w } = this.view, a = look(before, this.recipe), b = this.look;
+    const rh = mix(this.rowHeight(w, a.n), this.rowHeight(w, b.n), p);
+    const X = c => box.left + (c - x) * w, Y = r => box.top + (r - y) * rh;
+    const left = x - 2, right = x + box.w / w + 2;
+    const total = (right - left) * Math.min(b.n, box.h / rh);
+    if (total > 14000) {                                       // cross-fade instead
+      const main = this.at;
+      for (const [i, alpha] of [[this.frames.indexOf(before), 1 - p], [main, p]]) {
+        this.at = i; g.globalAlpha = alpha; this.resting(g, box, scale, null);
+      }
+      this.at = main; g.globalAlpha = 1;
+      return;
+    }
+    const sheet = w >= 5 ? this.sprites(w, rh, scale) : null;
+    this.rowOf = new Map();
+    for (const [id, to] of b.columns) {
+      const from = a.columns.get(id), ra = a.place.get(id), rb = b.place.get(id);
+      const q = ease(clamp((p - rb / b.n * .32) / .68, 0, 1)), top = Y(mix(ra, rb, q));
+      this.rowOf.set(id, mix(ra, rb, q));
+      if (top < box.top - rh * 2 || top > box.top + box.h + rh) continue;
+      const letters = this.recipe.residues.get(id), ha = a.hidden.get(id), hb = b.hidden.get(id);
+      this.wire(g, Math.max(box.left, X(0)), Math.min(box.left + box.w + 20, X(mix(a.L, b.L, q))), top, rh);
+      const first = Math.min(search(from, left), search(to, left));
+      const last = Math.max(search(from, right), search(to, right));
+      for (let n = first; n < last; n++) {
+        const was = from[n], will = to[n];
+        if (was < 0 && will < 0) continue;
+        const c = mix(was < 0 ? ~was : was, will < 0 ? ~will : will, was < 0 || will < 0 ? 0 : q);
+        const wa = !!ha?.has(n), wb = !!hb?.has(n);
+        let bw = w, dx = 0, drop = 0;
+        const gone = will < 0 ? q : was < 0 ? 1 - q : 0;        // trimmed: it falls away
+        if (gone) { drop = gone * gone * rh * 3; g.globalAlpha = 1 - gone; }
+        if (wa !== wb && !gone) { bw = Math.max(.5, w * Math.abs(1 - 2 * q)); dx = (w - bw) / 2; }  // turned over
+        const base = gone ? (will < 0 ? was : will) : c;
+        this.bead(g, sheet, letters.charCodeAt(n), X(base) + dx, top + drop, bw, rh, q < .5 ? wa : wb);
+        g.globalAlpha = 1;
+      }
+    }
+  }
+
+  // The names, ruler, skyline and overview: everything that is not the alignment.
+  furniture(g, box, width) {
+    const { x, y, w } = this.view, k = this.look, rh = this.rowHeight(w), { ids } = this.frame.state;
+    const X = c => box.left + (c - x) * w, face = getComputedStyle(document.body).fontFamily;
+    const changed = new Set(this.changed);
+
+    // Overview: the whole alignment, with the part on screen framed.
+    const strip = { x: 10, y: 4, w: width - 20, h: 24 };
+    if (this.stripOf !== this.frame) { this.strip = paint(this.frame.state, this.palette, strip.w * 2, strip.h * 2); this.stripOf = this.frame; }
+    g.imageSmoothingEnabled = true;
+    g.drawImage(this.strip, strip.x, strip.y, strip.w, strip.h);
+    const from = clamp(x / k.L, 0, 1), to = clamp((x + box.w / w) / k.L, 0, 1);
+    g.fillStyle = "rgb(20 24 29 / .72)";
+    g.fillRect(strip.x, strip.y, strip.w * from, strip.h);
+    g.fillRect(strip.x + strip.w * to, strip.y, strip.w * (1 - to), strip.h);
+    if (to - from < .995) {
+      g.strokeStyle = "#fff"; g.lineWidth = 2;
+      g.beginPath(); g.roundRect(strip.x + strip.w * from, strip.y - 1, strip.w * (to - from), strip.h + 2, 4); g.stroke();
+    }
+
+    // Ruler, and a skyline: how much of each column is its commonest residue.
+    g.font = `600 11px ${face}`; g.textBaseline = "middle"; g.textAlign = "center";
+    const every = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000].find(s => s * w > 44) ?? 1e5;
+    g.fillStyle = "#98a5b3";
+    for (let c = Math.max(every, Math.ceil((x + 1) / every) * every); c <= Math.min(k.L, x + box.w / w); c += every) {
+      const text = c.toLocaleString("en"), half = g.measureText(text).width / 2;
+      if (X(c - .5) > box.left + half && X(c - .5) + half < width) g.fillText(text, X(c - .5), 39);
+    }
+    const c0 = Math.max(0, Math.floor(x)), c1 = Math.min(k.L, Math.ceil(x + box.w / w)), each = Math.max(1, Math.floor(1 / w));
+    for (let c = c0; c < c1; c += each) {
+      const tall = Math.max(1, k.cover[c] * 18), px = Math.max(X(c), box.left);
+      g.fillStyle = changed.has(c) ? BRASS : "#56636f";
+      g.fillRect(px, 67 - tall, Math.max(X(c + each) - px - (w > 5 ? 1 : 0), .6), tall);
+    }
+
+    // Names. Those whose residues are on the move are lit.
+    g.textAlign = "right";
+    if (rh >= 9) {
+      const size = Math.min(13, rh * .8);
+      for (let r = 0; r < k.n; r++) {
+        const top = box.top + (((this.motion ? this.rowOf?.get(ids[r]) : null) ?? r) - y) * rh;
+        if (top < box.top - 2 || top > box.top + box.h) continue;
+        const lit = this.selected?.id === ids[r] || (this.motion?.to && this.moved.has(ids[r]));
+        g.font = `${lit ? 700 : 600} ${size}px ${face}`;
+        g.fillStyle = lit ? BRASS : "#b9c4cf";
+        g.fillText(shorten(g, ids[r], this.names - 12), this.names - 7, top + rh / 2 + .5);
+      }
+    }
+    this.ontag();
+  }
+
+  /** What the tag says about the residue that was tapped. */
+  ontag() {
+    const s = this.selected, tag = $("tag");
+    let text = "";
+    if (s) {
+      const c = this.look.columns.get(s.id)[s.n];
+      text = `${s.id}, ${this.recipe.residues.get(s.id)[s.n]}${s.n + 1}, `
+        + (c < 0 ? "trimmed away" : `column ${c + 1}`) + (this.look.hidden.get(s.id)?.has(s.n) ? ", masked" : "");
+    }
+    if (tag.textContent !== text) tag.textContent = text;
+  }
+
+  // ------------------------------------------------------------------ touch --
+  listen() {
+    const el = this.canvas, down = new Map();
+    let moved = 0, last = null, tapAt = 0, speed = { x: 0, y: 0 }, overview = false;
+    const spot = e => { const b = el.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top, t: e.timeStamp }; };
+    const middle = () => { const p = [...down.values()]; return { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2,
+      d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) }; };
+    const seek = x => { const b = this.box(); this.pan(() => ({ ...this.view,
+      x: clamp((x - 10) / (el.clientWidth - 20), 0, 1) * this.look.L - b.w / this.view.w / 2 })); };
+
+    el.addEventListener("pointerdown", e => {
+      el.setPointerCapture(e.pointerId);
+      down.set(e.pointerId, spot(e));
+      this.glide = 0;
+      if (down.size === 1) { moved = 0; speed = { x: 0, y: 0 }; overview = spot(e).y < 32; if (overview) { this.ontouch(); seek(spot(e).x); } }
+      last = down.size === 2 ? middle() : null;
+    });
+    el.addEventListener("pointermove", e => {
+      const p = down.get(e.pointerId), q = spot(e);
+      if (!p) return;
+      down.set(e.pointerId, q);
+      if (overview) { seek(q.x); return; }
+      if (down.size === 2) {
+        const now = middle(), b = this.box();
+        if (last) {
+          moved = 99; this.ontouch();
+          this.zoom(now.d / Math.max(20, last.d), last.x, last.y, now.x - last.x, now.y - last.y);
+        }
+        last = now;
+        return;
+      }
+      const dx = q.x - p.x, dy = q.y - p.y, dt = Math.max(1, q.t - p.t);
+      if ((moved += Math.hypot(dx, dy)) < 6) return;
+      this.ontouch();
+      speed = { x: mix(speed.x, dx / dt, .5), y: mix(speed.y, dy / dt, .5) };
+      this.shift(dx, dy);
+    });
+    const up = e => {
+      if (!down.delete(e.pointerId)) return;
+      last = null;
+      if (down.size || overview || e.type === "pointercancel") return;
+      if (moved < 6) {
+        const p = spot(e);
+        if (e.timeStamp - tapAt < 320) { tapAt = 0; this.ontouch(); this.zoomTo(p); return; }
+        tapAt = e.timeStamp;
+        this.tap(p);
+      } else if (Math.hypot(speed.x, speed.y) > .15 && !still.matches) this.coast(speed);
+    };
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", e => {
+      e.preventDefault();
+      this.ontouch();
+      const p = spot(e);
+      if (e.ctrlKey || e.metaKey) this.zoom(Math.exp(-e.deltaY * .012), p.x, p.y);
+      else this.shift(e.shiftKey ? -e.deltaY : -e.deltaX, e.shiftKey ? 0 : -e.deltaY);
+    }, { passive: false });
+    for (const type of ["gesturestart", "gesturechange"]) el.addEventListener(type, e => e.preventDefault());
+  }
+  pan(next) { this.finish(); this.byHand = true; this.view = this.settle(next()); this.draw(); }
+  shift(dx, dy) {
+    this.pan(() => ({ ...this.view, x: this.view.x - dx / this.view.w, y: this.view.y - dy / this.rowHeight(this.view.w) }));
+  }
+  zoom(by, px, py, dx = 0, dy = 0) {
+    const b = this.box(), v = this.view;
+    const c = v.x + (px - b.left) / v.w, r = v.y + (py - b.top) / this.rowHeight(v.w);
+    const w = clamp(v.w * by, this.narrowest(), 34);
+    this.pan(() => ({ w, x: c - (px + dx - this.box(w).left) / w, y: r - (py + dy - b.top) / this.rowHeight(w) }));
+  }
+  /** A double tap: close enough to read the letters, or back to the whole. */
+  zoomTo(p) {
+    this.finish();
+    this.byHand = true;
+    const b = this.box(), near = this.view.w >= 11, w = near ? 0 : 17;
+    const c = this.view.x + (p.x - b.left) / this.view.w, r = this.view.y + (p.y - b.top) / this.rowHeight(this.view.w);
+    const to = this.settle({ w, x: near ? 0 : c - (p.x - this.box(w).left) / w, y: near ? 0 : r - (p.y - b.top) / this.rowHeight(w) });
+    if (still.matches) { this.view = to; this.draw(); return; }
+    const start = { ...this.view }, t0 = performance.now(), id = this.glide = Math.random();
+    const tick = now => {
+      if (this.glide !== id) return;
+      const p = ease(clamp((now - t0) / 380, 0, 1)), cw = start.w * (to.w / start.w) ** p;
+      const k = Math.abs(to.w - start.w) < 1e-6 ? p : (1 / start.w - 1 / cw) / (1 / start.w - 1 / to.w);
+      this.view = { w: cw, x: mix(start.x, to.x, k), y: mix(start.y, to.y, k) };
+      if (p >= 1) { this.glide = 0; this.view = to; } else requestAnimationFrame(tick);
+      this.draw();
+    };
+    requestAnimationFrame(tick);
+  }
+  coast(speed) {
+    const id = this.glide = Math.random();
+    let then = performance.now(), { x, y } = speed;
+    const tick = now => {
+      if (this.glide !== id) return;
+      const dt = Math.min(40, now - then); then = now;
+      this.shift(x * dt, y * dt);
+      const fade = .997 ** dt * .5 ** (dt / 300); x *= fade; y *= fade;
+      if (Math.hypot(x, y) > .02) requestAnimationFrame(tick); else this.glide = 0;
+    };
+    requestAnimationFrame(tick);
+  }
+  tap(p) {
+    const b = this.box(), v = this.view, r = Math.floor(v.y + (p.y - b.top) / this.rowHeight(v.w));
+    const c = Math.floor(v.x + (p.x - b.left) / v.w), id = this.frame.state.ids[r];
+    const n = id !== undefined && p.y >= b.top && p.x >= b.left ? this.look.columns.get(id).indexOf(c) : -1;
+    const same = this.selected && this.selected.id === id && this.selected.n === n;
+    this.selected = n < 0 || same ? null : { id, n };
+    this.draw();
+  }
+}
+
+/** The first residue at or beyond a column. */
+function search(columns, column) {
+  let lo = 0, hi = columns.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1, c = columns[mid];
+    if ((c < 0 ? ~c : c) < column) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
+function shorten(g, text, width) {
+  if (g.measureText(text).width <= width) return text;
+  while (text && g.measureText(text + "…").width > width) text = text.slice(0, -1);
+  return text + "…";
+}
+
+// ----------------------------------------------------------------- the maker --
+
+const MAKER = { name: "James McInerney", handle: "@jomcinerney.bsky.social", site: "mol-evol.github.io" };
+const VIEWER = "https://mol-evol.github.io/craic/viewer/";
+
+/** James McInerney in beads. Every letter is an amino acid (J is leucine or
+ * isoleucine), so the two names are coloured, and aligned, as proteins. `p` runs from
+ * 0, unaligned, to 1. */
+function drawName(g, x, y, size, p = 1) {
+  const rows = [["JAMES", 1], ["MCINERNEY", 0]], w = size * .84, wide = w * 9;
+  rows.forEach(([letters, start], r) => {
+    const top = y + r * size * 1.08;
+    g.fillStyle = WIRE;
+    g.fillRect(x, top + size / 2 - .75, wide, 1.5);
+    [...letters].forEach((letter, i) => {
+      const q = ease(clamp(p * 1.7 - i * .08, 0, 1)), left = x + (i + mix(9 - letters.length, start, q)) * w;
+      g.fillStyle = AMINO_ACIDS[letter === "J" ? "L" : letter];
+      g.beginPath(); g.roundRect(left + .5, top + .5, w - 1, size - 1, size * .18); g.fill();
+      g.fillStyle = "rgb(10 14 18 / .82)";
+      g.font = `700 ${size * .64}px "Avenir Next", system-ui, sans-serif`;
+      g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(letter, left + w / 2, top + size * .54);
+    });
+  });
+  return { w: wide, h: size * 2.08 };
+}
+
+/** Put the credit in `place`. Its beads align when it is first seen. */
+function writeCredit(place) {
+  place.append($("credit").content.cloneNode(true));
+  const canvas = place.querySelector("canvas"), show = p => {
+    const { g, w, h } = fitCanvas(canvas);
+    g.clearRect(0, 0, w, h);
+    drawName(g, 0, 0, 30, p);
+  };
+  new IntersectionObserver((seen, watch) => {
+    if (!seen.some(e => e.isIntersecting)) return;
+    watch.disconnect();
+    const t0 = performance.now();
+    const tick = now => {
+      const p = still.matches ? 1 : clamp((now - t0 - 250) / 1100, 0, 1);
+      show(p);
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, { threshold: .6 }).observe(canvas);
+  const copy = place.querySelector("[data-copy]");
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(place.querySelector(".citation").textContent.replace(/\s+/g, " ").trim()); }
+    catch { return; }
+    copy.textContent = "Copied";
+    setTimeout(() => { copy.textContent = "Copy the citation"; }, 1500);
+  };
+}
+writeCredit($("maker"));
+
+// ---------------------------------------------------------------- the player --
+
+const stage = new Stage(document.querySelector("#stage canvas"));
+const player = { frames: [], playing: 0 };
+
+/** Parse and rebuild a recipe, with what the stage looks up by name. */
+async function rebuild(text) {
+  await wait(20);                                  // let the page say that it is working
+  const recipe = CraicRecipe.parse(text), { frames, matches } = await CraicRecipe.replay(recipe);
+  recipe.number = new Map(recipe.seqs.map((s, i) => [s.name, i + 1]));
+  recipe.residues = new Map(recipe.sequences.map(([name, s]) => [name, s.replace(/[-.?]/g, "").toUpperCase()]));
+  recipe.lengths = new Map([...recipe.residues].map(([name, s]) => [name, s.length]));
+  return { recipe, frames, matches };
+}
+
+function openViewer(built, { name, record = null, at = built.frames.length - 1 }) {
+  Object.assign(player, built, { name, record });
+  $("home").hidden = true;
+  $("viewer").hidden = false;
+  document.title = `${name}, CRAIC viewer`;
+  $("name").textContent = name;
+  $("scrub").max = built.frames.length - 1;
+  expand(false);
+  stage.load(built.frames, built.recipe);
+  writeCard();
+  stage.jump(clamp(at, 0, built.frames.length - 1));
+  showStep();
+}
+
+const make = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
+
+const heading = f => (f.step ? CraicRecipe.title(f.step, player.recipe) : "The sequences, before any step");
+const verdict = f => (!f.step ? "" : f.status === "failed" ? f.detail
+  : f.status === "checked" ? "✓ Redone here, matches the record"
+  : "✓ Stored result, matches the record");
+function description(f) {
+  if (!f.step) {
+    const [kind, ...file] = player.recipe.source.split(" ");
+    return `${player.recipe.seqs.length} sequences`
+      + ({ file: ` from ${file.join(" ")}`, simulate: ", simulated in CRAIC" }[kind] ?? "");
+  }
+  const offered = CraicRecipe.alternatives(f.step).length;
+  return CraicRecipe.detail(f.step, player.recipe) + (offered > 1 ? `. Chosen from ${offered} alternatives` : "");
+}
+
+/** The card for the step now showing. */
+function showStep() {
+  const i = stage.at, f = player.frames[i], last = player.frames.length - 1;
+  const number = n => player.recipe.steps.indexOf(player.frames[n].step) + 1;
+  $("count").textContent = f.step ? `Step ${number(i)} of ${player.recipe.steps.length}` : "The start";
+  const [h2, what, state] = $("now").children;
+  h2.textContent = heading(f);
+  what.textContent = description(f);
+  state.textContent = verdict(f);
+  state.className = "state" + (f.status === "failed" ? " bad" : "");
+  $("scrub").value = i;
+  $("scrub").style.setProperty("--done", `${100 * i / Math.max(1, last)}%`);
+  $("scrub").setAttribute("aria-valuetext", heading(f));
+  $("back").disabled = i === 0;
+  $("next").disabled = i === last;
+  $("whole").querySelectorAll("li").forEach((li, n) => (n === i ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current")));
+  $("line").textContent = f.step ? f.step.line : "No step yet.";
+  $("offered").replaceChildren(...(f.step ? CraicRecipe.alternatives(f.step) : []).map((a, n, all) =>
+    make(a.chosen ? "strong" : "span", a.name + (a.chosen ? " (chosen)" : "") + (n < all.length - 1 ? ", " : "."))));
+  $("offered-block").hidden = !$("offered").children.length;
+  const address = player.record ? `#record=${player.record.id}&file=${encodeURIComponent(player.record.file)}&step=${i}` : location.hash;
+  if (address !== location.hash) history.replaceState(null, "", address);
+}
+
+/** The whole recipe, below the step. */
+function writeCard() {
+  const { recipe, frames, record, matches } = player, card = $("whole");
+  const list = make("ol");
+  frames.forEach((f, i) => {
+    const button = make("button", "", { onclick: () => { pause(); expand(false); move(i); } });
+    button.append(make("span", f.step ? recipe.steps.indexOf(f.step) + 1 : ""), make("span", heading(f)),
+                  make("span", !f.step ? "" : f.status === "failed" ? "✗" : "✓", { className: f.status === "failed" ? "bad" : "" }));
+    const li = make("li");
+    li.append(button);
+    list.append(li);
+  });
+  const offered = make("div", "", { id: "offered-block" });
+  offered.append(make("h3", "Alternatives on offer"), make("p", "", { id: "offered" }));
+  const line = make("p");
+  line.append(make("code", "", { id: "line" }));
+  const links = make("p", "", { className: "links" });
+  const post = () => `https://bsky.app/intent/compose?text=${encodeURIComponent(`${blurb()} ${address()}`)}`;
+  links.append(make("button", "Save a picture", { onclick: savePicture }),
+    make("button", "Download this step as FASTA", { onclick: download }),
+    make("a", "Post on Bluesky", { href: "https://bsky.app", target: "_blank", rel: "noopener", onclick() { this.href = post(); } }));
+  if (record) links.append(make("a", `doi.org/${record.doi}`, { href: `https://doi.org/${record.doi}`, target: "_blank", rel: "noopener" }));
+  const about = [recipe.made && `Recorded by ${recipe.made.replace(/ (\d{4}-\d\d-\d\d)$/, " on $1")}.`,
+                 matches ? "The rebuilt alignment is the one the recipe recorded." : "The rebuilt alignment is not the one the recipe recorded."];
+  card.replaceChildren(list, offered, make("h3", "This step in the file"), line, make("h3", "This alignment"),
+    ...(record ? [make("p", `${record.title}. ${record.by}, ${record.date}.`)] : []),
+    make("p", about.filter(Boolean).join(" ")), links);
+}
+
+/** Go to a frame. A neighbouring one is animated. */
+async function move(j) {
+  const i = stage.at;
+  if (j === i || !player.frames[j]) return;
+  if (Math.abs(j - i) === 1) {
+    const moving = stage.go(j);
+    showStep();
+    await moving;
+  } else { stage.jump(j); showStep(); }
+}
+
+async function play() {
+  const turn = player.playing = Math.random(), last = player.frames.length - 1;
+  const mine = () => player.playing === turn;
+  label();
+  if (stage.at === last) { stage.selected = null; stage.jump(0); showStep(); await wait(900); }
+  while (mine() && stage.at < last) {
+    await move(stage.at + 1);
+    if (mine()) await wait(1300);
+  }
+  if (mine() && player.matches) await finale();
+  if (mine()) pause();
+}
+function pause() { player.playing = 0; label(); }
+function label() {
+  $("play").lastElementChild.textContent = player.playing ? "Pause" : "Play";
+  $("play").querySelector("path").setAttribute("d", player.playing ? "M3 1h4v14H3zM10 1h4v14h-4z" : "M3 1l12 7-12 7z");
+}
+
+/** The rebuilt alignment is the recorded one: say so, and let a wave run through it. */
+async function finale() {
+  $("now").lastElementChild.textContent = "✓ The alignment is exactly as recorded";
+  await stage.wave();
+}
+
+function expand(open) {
+  $("whole").hidden = !open;
+  $("top").setAttribute("aria-expanded", open);
+}
+
+/** Hand a file over: to the share sheet on a phone, where it can go on to Photos or
+ * an app, and as a download anywhere else. */
+async function hand(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(blob);
+  make("a", "", { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+const fileName = kind => {
+  const { step } = player.frames[stage.at];
+  return `${player.name.replace(/^Example: /, "")}.step${step ? player.recipe.steps.indexOf(step) + 1 : 0}.${kind}`;
+};
+const download = () =>
+  hand(new Blob([CraicRecipe.fasta(player.frames[stage.at].state)], { type: "text/plain" }), fileName("fasta"));
+
+/** The alignment as it is on screen, with the step above it and the maker below. */
+function picture() {
+  stage.finish();
+  stage.render(performance.now());
+  const f = player.frames[stage.at], face = getComputedStyle(document.body).fontFamily;
+  // Only as far down as the last sequence, so there is no empty space below it.
+  const W = 1200, pad = 44, shot = stage.canvas, box = stage.box(), { y: first, w } = stage.view;
+  const used = Math.min(shot.clientHeight, box.top + (stage.look.n - first) * stage.rowHeight(w) + 6) / shot.clientHeight;
+  const h = Math.round((W - 24) * used * shot.height / shot.width);
+  const top = 150, foot = 168, canvas = make("canvas", "", { width: W, height: top + h + foot }), g = canvas.getContext("2d");
+  const write = (text, x, y, size, colour, weight = 600, align = "left") => {
+    g.font = `${weight} ${size}px ${face}`; g.fillStyle = colour; g.textAlign = align; g.textBaseline = "alphabetic";
+    g.fillText(shorten(g, text, W - 2 * pad), x, y);
+  };
+  g.fillStyle = GROUND; g.fillRect(0, 0, W, canvas.height);
+  write(heading(f), pad, 72, 46, "#e6ecf2", 700);
+  write(description(f), pad, 116, 28, "#98a5b3");
+  g.drawImage(shot, 0, 0, shot.width, shot.height * used, 12, top, W - 24, h);
+  g.fillStyle = WIRE; g.fillRect(pad, top + h + 22, W - 2 * pad, 2);
+  drawName(g, pad, top + h + 50, 42);
+  const right = W - pad, y = top + h;
+  write(MAKER.handle, right, y + 78, 28, "#e6ecf2", 700, "right");
+  write(MAKER.site, right, y + 112, 25, "#98a5b3", 600, "right");
+  write(player.record ? `doi.org/${player.record.doi}` : "Made in the CRAIC viewer", right, y + 144, 25, "#98a5b3", 600, "right");
+  return canvas;
+}
+const savePicture = () => picture().toBlob(blob => hand(blob, fileName("png")), "image/png");
+
+/** Where a link to what is open leads: the record's step, or the viewer itself. */
+const address = () => VIEWER + (player.record ? location.hash : "");
+const blurb = () => (player.record ? `${player.record.title}. ` : "")
+  + `Rebuilt step by step in the CRAIC viewer by ${MAKER.name} ${MAKER.handle}`;
+
+async function share() {
+  try {
+    if (navigator.share) await navigator.share({ title: document.title, text: blurb(), url: address() });
+    else {
+      await navigator.clipboard.writeText(address());
+      $("count").textContent = "Link copied";
+      setTimeout(showStep, 1500);
+    }
+  } catch { /* the share sheet was closed */ }
+}
+
+$("play").onclick = () => { if (player.playing) pause(); else play(); };
+$("back").onclick = () => { pause(); move(stage.at - 1); };
+$("next").onclick = () => { pause(); move(stage.at + 1); };
+$("scrub").oninput = e => { pause(); stage.jump(Number(e.target.value)); showStep(); };
+$("top").onclick = () => expand($("whole").hidden);
+$("share").onclick = share;
+$("photo").onclick = savePicture;
+$("by").onclick = () => {
+  if (!$("about").querySelector("canvas")) writeCredit($("about-credit"));
+  $("about").showModal();
+};
+$("about").onclick = e => { if (e.target === $("about")) $("about").close(); };
+$("home-button").onclick = () => { location.hash = ""; };
+stage.ontouch = () => { if (player.playing) pause(); };
+
+{ // Swipe the card sideways for the next step or the one before.
+  let from = null;
+  $("now").addEventListener("pointerdown", e => { from = e; });
+  $("now").addEventListener("pointerup", e => {
+    const dx = from ? e.clientX - from.clientX : 0;
+    from = null;
+    if (Math.abs(dx) > 40) (dx < 0 ? $("next") : $("back")).click();
+  });
+}
+addEventListener("keydown", e => {
+  if ($("viewer").hidden || $("about").open || e.target.matches("input, a") || e.metaKey || e.ctrlKey) return;
+  const press = { ArrowLeft: "back", ArrowRight: "next", " ": "play" }[e.key];
+  if (!press || (e.key === " " && e.target.matches("button"))) return;
+  e.preventDefault();
+  $(press).click();
+});
+
+// ------------------------------------------------------------------ the list --
+
+const ZENODO = "https://zenodo.org/api";
+const TOO_BIG = 25e6;
+
+async function zenodo(url, as = "json") {
+  const answer = await fetch(url).catch(() => null);
+  if (!answer) throw new Error("Zenodo could not be reached. Check the connection and try again.");
+  if (answer.status === 404) throw new Error("Zenodo has no record at this address.");
+  if (answer.status === 429) throw new Error("Zenodo is limiting requests. Try again in a minute.");
+  if (!answer.ok) throw new Error(`Zenodo answered with an error (${answer.status}). Try again later.`);
+  return answer[as]();
+}
+
+/** The recipes in a Zenodo record: one entry for each .craic.txt file. */
+function recipesIn(record) {
+  const { title, creators = [], publication_date } = record.metadata;
+  const people = creators.map(c => c.name.split(", ").reverse().join(" "));
+  const by = people.length > 3 ? `${people[0]} and ${people.length - 1} others` : people.join(", ").replace(/, ([^,]*)$/, " and $1");
+  const day = new Date(publication_date), whole = /^\d{4}-\d\d-\d\d$/.test(publication_date) && !isNaN(day);
+  const date = whole ? day.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : publication_date;
+  return (record.files ?? []).filter(f => f.key.endsWith(".craic.txt")).map(f => ({
+    id: record.id, doi: record.doi, title, by, date, file: f.key, size: f.size,
+    url: `${ZENODO}/records/${record.id}/files/${encodeURIComponent(f.key)}/content`,
+  }));
+}
+
+const rebuilt = new Map();                                      // address -> the rebuilt recipe
+function fetchRecipe(entry) {
+  if (entry.size > TOO_BIG) return Promise.reject(new Error("This recipe is too big to open on a web page. CRAIC itself can open it."));
+  if (!rebuilt.has(entry.url)) {
+    const work = zenodo(entry.url, "text").then(rebuild);
+    rebuilt.set(entry.url, work);
+    work.catch(() => rebuilt.delete(entry.url));
+  }
+  return rebuilt.get(entry.url);
+}
+
+let page = 0;
+async function listRecords() {
+  $("more-line").hidden = true;
+  try {
+    const { hits } = await zenodo(`${ZENODO}/communities/craic/records?size=12&page=${++page}&sort=newest`);
+    const entries = hits.hits.flatMap(recipesIn);
+    if (page === 1) $("list-note").textContent = entries.length ? "Alignments in the CRAIC community, newest first." : "The CRAIC community holds no recipes yet.";
+    $("more-line").hidden = hits.total <= page * 12;
+    for (const entry of entries) $("list").append(recordRow(entry));
+  } catch (e) {
+    page--;
+    $("list-note").textContent = `${e.message} The example and saved files still open.`;
+    $("more-line").hidden = false;
+    $("more").textContent = "Try again";
+    return;
+  }
+  $("more").textContent = "Show more";
+}
+
+/** One record: its alignment painted across the page, then who and when. */
+function recordRow(entry) {
+  const row = make("button", "", { className: "record", onclick: () => {
+    location.hash = `record=${entry.id}&file=${encodeURIComponent(entry.file)}`;
+  } });
+  const canvas = make("canvas"), facts = make("span", `${entry.by}, ${entry.date}`);
+  row.append(canvas, make("strong", entry.title), facts);
+  if (entry.size < 2e6) {
+    fetchRecipe(entry).then(({ recipe, frames }) => {
+      // Painted whenever it is given a size: the page may be behind an open alignment now.
+      new ResizeObserver(() => {
+        const { g, w, h } = fitCanvas(canvas);
+        if (!w) return;
+        g.imageSmoothingEnabled = false;
+        g.drawImage(paint(frames.at(-1).state, colours(recipe.alphabet), w * 2, h * 2), 0, 0, w, h);
+      }).observe(canvas);
+      facts.textContent += `. ${recipe.seqs.length} sequences, ${recipe.steps.length} step${recipe.steps.length === 1 ? "" : "s"}`;
+    }).catch(() => { facts.textContent += ". This recipe could not be rebuilt"; });
+  }
+  return row;
+}
+
+// ------------------------------------------------------------------- opening --
+
+const shortName = file => file.replace(/\.craic\.txt$/, "").replace(/\.txt$/, "");
+
+function problem(message) {
+  $("problem").textContent = message;
+  $("problem").hidden = !message;
+  if (message) $("problem").scrollIntoView({ block: "nearest" });
+}
+
+let example;
+const theExample = () => example ??= rebuild($("example").textContent.trimStart());
+
+/** Say what is going on while `work` runs, if it takes long enough to notice. */
+async function busy(message, work) {
+  const show = setTimeout(() => { $("busy").textContent = message; }, 10);
+  try { return await work(); } finally { clearTimeout(show); $("busy").textContent = ""; }
+}
+
+async function openFile(file) {
+  try {
+    if (file.size > TOO_BIG) throw new Error("This recipe is too big to open on a web page. CRAIC itself can open it.");
+    player.local = { built: await busy("Rebuilding the alignment…", async () => rebuild(await file.text())), name: shortName(file.name) };
+    problem("");
+    if (location.hash === "#file") route(); else location.hash = "file";
+  } catch (e) { problem(`${file.name}: ${e.message}`); }
+}
+
+/** The address says what is open, so the phone's back gesture and shared links work. */
+async function route() {
+  const where = new URLSearchParams(location.hash.slice(1));
+  pause();
+  $("about").close();
+  try {
+    if (where.has("example")) {
+      openViewer(await theExample(), { name: "Example: coding_genes", at: 0 });
+      play();
+      return;
+    }
+    if (where.has("file") && !where.has("record") && player.local) { openViewer(player.local.built, player.local); return; }
+    if (where.has("record")) {
+      const id = where.get("record");
+      if (!/^\d+$/.test(id)) throw new Error("This link does not name a Zenodo record.");
+      const [entry, built] = await busy("Fetching the recipe from Zenodo…", async () => {
+        const entries = recipesIn(await zenodo(`${ZENODO}/records/${id}`));
+        const found = entries.find(e => e.file === where.get("file")) ?? entries[0];
+        if (!found) throw new Error("This Zenodo record holds no .craic.txt file.");
+        return [found, await fetchRecipe(found)];
+      });
+      openViewer(built, { name: shortName(entry.file), record: entry,
+                          at: where.has("step") ? Number(where.get("step")) || 0 : undefined });
+      return;
+    }
+  } catch (e) { problem(e.message); }
+  $("viewer").hidden = true;
+  $("home").hidden = false;
+  document.title = "CRAIC viewer";
+}
+
+const playExample = () => { location.hash = "example"; };
+$("try").onclick = playExample;
+$("hero").onclick = playExample;
+$("open").onclick = () => $("file").click();
+$("file").onchange = e => { const [file] = e.target.files; e.target.value = ""; if (file) { openFile(file); } };
+$("more").onclick = listRecords;
+addEventListener("dragover", e => e.preventDefault());
+addEventListener("drop", e => { e.preventDefault(); if (e.dataTransfer.files[0]) openFile(e.dataTransfer.files[0]); });
+addEventListener("hashchange", route);
+
+/** The example plays by itself, silently, at the top of the page. */
+(async () => {
+  const hero = new Stage(document.querySelector("#hero canvas"), { bare: true });
+  const { recipe, frames } = await theExample();
+  hero.load(frames, recipe);
+  hero.jump(still.matches ? 1 : 0);
+  if (still.matches) return;
+  for (let i = 1; ; i = (i + 1) % frames.length) {
+    await wait(i ? 1100 : 2200);
+    while ($("home").hidden || scrollY > innerHeight * .6) await wait(500);
+    if (i) await hero.go(i); else hero.jump(0);
+  }
+})();
+
+// The front page of the documentation shows the top of this page as a moving picture.
+if (location.hash === "#preview") document.documentElement.classList.add("preview");
+else listRecords();
+route();
+</script>
+</body>
+</html>
