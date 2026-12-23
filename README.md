@@ -14,6 +14,9 @@ downstream phylogenetics so often goes quietly wrong.
 
 **Install:** `pip install craic-msa` then run `craic`.  ·  **Website:** <https://mol-evol.github.io/craic/>
 
+**Nothing to install:** the [web viewer](https://mol-evol.github.io/craic/viewer/) plays back
+how an alignment was made, step by step, in a browser on a phone or a computer.
+
 [![CRAIC walkthrough video](https://img.youtube.com/vi/ZljsTlLer-A/hqdefault.jpg)](https://youtu.be/ZljsTlLer-A)
 
 ▶️ *Click the image above to watch a walkthrough of CRAIC on YouTube.*
@@ -146,6 +149,11 @@ reproduce a hand-curated, many-program alignment from that one file. It is the
 file to deposit with a paper; the alignment beside it is the copy for tree
 programs. The file carries a key to its
 own codes, so a person or a language model can read it without the docs.
+
+The [web viewer](https://mol-evol.github.io/craic/viewer/) opens a recipe in a browser and
+plays its steps. It lists the alignments in the
+[CRAIC community on Zenodo](https://zenodo.org/communities/craic), where anyone can
+[deposit one](https://mol-evol.github.io/craic/recipe/#depositing-a-recipe) and get a DOI for it.
 
 ## Command line
 

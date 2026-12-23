@@ -163,6 +163,8 @@ h1, h2, h3 { font-family: var(--title-face); font-weight: 700; line-height: 1.05
   .records h2, .records > p, .record strong, .record span, .intro, .bar, #maker { padding-left: 0; padding-right: 0; }
   #home { padding-left: 24px; padding-right: 24px; }
 }
+.preview body { overflow: hidden; }
+.preview #hero { height: calc(100vh - 62px); }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -565,7 +567,9 @@ class Stage {
     }
     if (!span) return this.settle({ x: 0, y: 0, w: 0 }, k);
     const least = clamp(box.w / 15, 24, 60);                   // letters stay readable
-    const wide = Math.max(least, span.c1 - span.c0 + 10), w = box.w / wide;
+    let w = box.w / Math.max(least, span.c1 - span.c0 + 10);
+    if (this.bare) w = Math.min(w, this.height() / k.n / 1.2);  // every sequence in the picture
+    const wide = box.w / w;
     return this.settle({ x: (span.c0 + span.c1 - wide) / 2, w,
                          y: span.row == null ? 0 : span.row - box.h / this.rowHeight(w, k.n) / 2 }, k);
   }
@@ -1425,8 +1429,10 @@ addEventListener("hashchange", route);
   }
 })();
 
+// The front page of the documentation shows the top of this page as a moving picture.
+if (location.hash === "#preview") document.documentElement.classList.add("preview");
+else listRecords();
 route();
-listRecords();
 </script>
 </body>
 </html>

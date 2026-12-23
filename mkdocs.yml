@@ -37,6 +37,7 @@ theme:
 
 nav:
   - Home: index.md
+  - Web viewer: viewer/index.html
   - Get started:
       - Background & intent: background.md
       - Installation: installation.md

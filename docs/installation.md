@@ -8,7 +8,9 @@ Rust, CRAIC still runs on a built-in NumPy fallback (the status bar shows `core:
 instead of `core: rust`).
 
 Prefer a **double-clickable app** with no Python at all? See
-[Download a ready-to-run app](#download-a-ready-to-run-app) below.
+[Download a ready-to-run app](#download-a-ready-to-run-app) below. To look at an alignment
+that has a CRAIC recipe, on a phone for example, nothing needs installing: open the
+[web viewer](viewer/index.html).
 
 ## Download a ready-to-run app
 

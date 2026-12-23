@@ -9,11 +9,21 @@ answer, and it is built around the ambiguously aligned regions where downstream
 phylogenetics so often goes quietly wrong.
 
 [Download the app](installation.md#download-a-ready-to-run-app){ .md-button .md-button--primary }
+[Open the web viewer](viewer/index.html){ .md-button }
 [Install with pip](installation.md){ .md-button }
 [Get started](getting-started.md){ .md-button }
 [How to cite](about.md#how-to-cite-craic){ .md-button }
 
 ![The CRAIC alignment viewer, nucleotide view with the match-probability track](assets/reliability-track.png){ width="100%" }
+
+## Watch an alignment being made
+
+<a href="viewer/index.html" style="display: block" aria-label="Open the web viewer"><iframe src="viewer/index.html#preview" title="The CRAIC web viewer playing its example" loading="lazy" tabindex="-1" style="display: block; width: 100%; height: 340px; border: 0; border-radius: 8px; pointer-events: none"></iframe></a>
+
+The **[web viewer](viewer/index.html)** plays back the steps that made an alignment, in a
+browser, on a phone or a computer, with nothing to install. It lists the alignments
+deposited in the [CRAIC community on Zenodo](https://zenodo.org/communities/craic), and it
+opens the `.craic.txt` file that CRAIC saves beside every alignment.
 
 ## What it does
 
@@ -74,7 +84,7 @@ phylogenetics so often goes quietly wrong.
     moved by hand, is recorded in one plain-text file with the sequences.
     `craic replay` rebuilds the alignment from it and checks every step.
 
-    [The recipe](recipe.md)
+    [The recipe](recipe.md) and the [web viewer](viewer/index.html)
 
 -   **Script it**
 

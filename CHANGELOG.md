@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**A web viewer** at <https://mol-evol.github.io/craic/viewer/> opens a `.craic.txt` file in a
+browser, on a phone or a computer, and plays the steps that made the alignment. It lists the
+recipes deposited in the CRAIC community on Zenodo. It is part of the website, so it does not
+wait for a release.
+
+**Fixed:** when an aligner's version differs, `craic replay` now names the right package to
+install (`craic-msa`).
+
 ## 0.6.0 — the recipe: every step of an alignment, recorded and replayable
 
 **A record anyone can rebuild.** An alignment is often built from pieces: one

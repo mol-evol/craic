@@ -95,7 +95,15 @@ The `.craic.txt` file that CRAIC writes beside every saved alignment. It holds
 the sequences and every step that made the alignment, with each program's version
 and settings, and `craic replay` rebuilds the alignment from it and checks each
 step, with no other file. Deposit the alignment itself (FASTA, NEXUS) too, for
-people who only want to run a tree. See [The recipe](recipe.md).
+people who only want to run a tree. The CRAIC community on Zenodo is a free place to
+put them, and gives each deposit a DOI: see
+[Depositing a recipe](recipe.md#depositing-a-recipe).
+
+**Can I look at an alignment without installing CRAIC?**
+
+Yes, if it has a recipe. The [web viewer](viewer/index.html) opens a `.craic.txt` file, or
+one deposited on Zenodo, in a browser on a phone or a computer, and plays the steps that
+made it. It shows an alignment and does not edit one.
 
 ## Problems
 

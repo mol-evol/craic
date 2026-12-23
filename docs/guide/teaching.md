@@ -135,6 +135,18 @@ A few exercises that work:
   times teaches what an alignment error actually *is* faster than any amount of
   explanation.
 
+## Show how an alignment was made
+
+The [web viewer](../viewer/index.html) plays an alignment's steps on a student's own phone,
+with nothing to install. Curate an alignment in CRAIC, save it, and give the class the
+`.craic.txt` file to open; or deposit it on Zenodo and share a link that opens at a chosen
+step.
+
+- **Predict the step.** Stop before a hand edit, ask where the residue should go, then play
+  the step and see.
+- **Follow one residue.** Tap a residue in the first alignment and play to the end. Its
+  partners change at each step that disagrees with the one before about its homology.
+
 ## With real data
 
 **Teach → Load reference alignment…** does the same thing with a trusted

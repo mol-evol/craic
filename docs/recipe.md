@@ -28,9 +28,8 @@ tree programs, and `craic replay` makes it again if it is lost.
   it stores. No aligner is run, so this is as quick as opening the alignment.
   Any command that takes an alignment (`craic trim`, `craic mask`, `craic score`)
   takes a `.craic.txt` too.
-- **The [web viewer](viewer/index.html)** opens a recipe in a browser, on a phone or a
-  computer, and plays its steps back. It lists the recipes in the CRAIC community on
-  Zenodo, and opens a saved `.craic.txt` too.
+- **The [web viewer](viewer/index.html)** plays a recipe back in a browser
+  ([below](#in-a-browser)).
 - `craic align`, `craic trim` and `craic mask` write one beside their output,
   carrying on the input's recipe when it still describes the input.
 - Sessions carry the recipe, and so does the undo history: undoing a step
@@ -71,6 +70,45 @@ the command that installs the version that made it (`pip install craic-msa==0.6.
 
 `craic replay` exits with 0 when every step was checked or restored and the
 rebuilt alignment matches the recorded one, and with 1 otherwise.
+
+## In a browser
+
+The [web viewer](viewer/index.html) rebuilds an alignment from its recipe on a web page and
+plays the steps one after another. It works on a phone and needs no installation. It lists
+the recipes in the CRAIC community on Zenodo, and **Open a .craic.txt file** opens one of
+your own. That file stays on your phone or computer: the page does all the work itself and
+uploads nothing.
+
+Tap a residue to follow it through the steps. The camera button saves a picture of the step
+on screen, and the share button gives a link to it.
+
+The viewer runs no aligner, so it marks a step in one of two ways:
+
+| Mark | Meaning |
+|---|---|
+| Redone here, matches the record | A hand edit, a mask or a trim. The page did the step again, and the result has the recorded fingerprint. |
+| Stored result, matches the record | A step an aligner did. The page used the result stored in the recipe, which has the recorded fingerprint. To rerun the aligner itself, use `craic replay`. |
+
+A recipe of up to 25 MB can be opened. The browser needs to be from 2023 or later (on an
+iPhone, iOS 16.4).
+
+## Depositing a recipe
+
+The [CRAIC community](https://zenodo.org/communities/craic) on Zenodo collects alignments
+deposited as recipes. A deposit is free and gets a DOI, so a paper can cite the alignment
+itself.
+
+1. On the community's page, choose **New upload**. Zenodo asks for a free account.
+2. Add the `.craic.txt` file, keeping the end of its name, and the alignment beside it for
+   people who only want to run a tree.
+3. Give it a title, authors and a licence, and submit it for review.
+
+Each submission is checked before it is accepted. Once published it appears in the web
+viewer's list, and has a link of its own, made from the number in its Zenodo address:
+
+```
+https://mol-evol.github.io/craic/viewer/#record=25497811
+```
 
 ## The format
 

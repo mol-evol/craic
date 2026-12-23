@@ -15,6 +15,7 @@ craic/
   ambiguity/        reliability · disagreement · sandbox · posterior
   gui/              PySide6 front-end (canvas, tracks, panels, workers)
 src/lib.rs          the pair-HMM core (PyO3)
+docs/viewer/        the web viewer: index.html, and recipe.js, which replays a recipe in a browser
 tests/              pytest suite (core + GUI smoke tests)
 ```
 
@@ -125,6 +126,11 @@ appears in the engine menu, the sandbox, and the disagreement comparison.
 
 **Add an ambiguity view.** Add a module under `craic/ambiguity/` that consumes
 `accel.posterior_matrix(...)` and returns plain arrays; wire a panel under `craic/gui/`.
+
+**Add a kind of recipe step.** Give it a code in `KEY` and a way to replay it in
+`craic/recipe.py`, then the same in `APPLY` in `docs/viewer/recipe.js`, so the web viewer can
+play it too. `tests/test_viewer.py` runs both on the same recipes and compares the alignment
+after every step; it needs Node, and is skipped without it.
 
 ## Optional: API reference from docstrings
 

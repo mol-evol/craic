@@ -1,7 +1,8 @@
 # The alignment viewer
 
 The viewer is a virtualised canvas — it only draws the cells currently on screen, so it stays
-responsive on large alignments.
+responsive on large alignments. This page is about the desktop app. The web viewer, which
+plays a recipe back in a browser, is described [with the recipe](../recipe.md#in-a-browser).
 
 ![Amino-acid view of a coding alignment](../assets/viewer-amino-acid.png){ width="100%" }
 
