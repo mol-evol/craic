@@ -16,7 +16,7 @@ phylogenetics so often goes quietly wrong.
 
 ![The CRAIC alignment viewer, nucleotide view with the match-probability track](assets/reliability-track.png){ width="100%" }
 
-## Watch an alignment being made
+## Reconstruct the process of making an alignment
 
 <a href="viewer/index.html" style="display: block" aria-label="Open the web viewer"><iframe src="viewer/index.html#preview" title="The CRAIC web viewer playing its example" loading="lazy" tabindex="-1" style="display: block; width: 100%; height: 340px; border: 0; border-radius: 8px; pointer-events: none"></iframe></a>
 
@@ -126,6 +126,5 @@ BibTeX, and the methods to cite alongside it.
 
 ---
 
-CRAIC is written by **[James McInerney](https://mol-evol.github.io/)**, University of
-Liverpool. It is free and open source under the MIT licence; the code is on
-[GitHub](https://github.com/mol-evol/craic).
+CRAIC is written by **[James McInerney](https://mol-evol.github.io/)**. It is free and open
+source under the MIT licence; the code is on [GitHub](https://github.com/mol-evol/craic).

@@ -10,7 +10,6 @@ type: software
 authors:
   - family-names: McInerney
     given-names: James
-    affiliation: "University of Liverpool"
     orcid: "https://orcid.org/0000-0003-1885-2503"
     website: "https://mol-evol.github.io/"
 repository-code: "https://github.com/mol-evol/craic"
@@ -26,7 +25,6 @@ preferred-citation:
   authors:
     - family-names: McInerney
       given-names: James O.
-      affiliation: "University of Liverpool"
       orcid: "https://orcid.org/0000-0003-1885-2503"
       website: "https://mol-evol.github.io/"
   journal: "bioRxiv"

@@ -21,7 +21,7 @@ how an alignment was made, step by step, in a browser on a phone or a computer.
 
 ▶️ *Click the image above to watch a walkthrough of CRAIC on YouTube.*
 
-Written by [James McInerney](https://mol-evol.github.io/), University of Liverpool.
+Written by [James McInerney](https://mol-evol.github.io/).
 If you use CRAIC, please [cite it](#citation).
 
 It also runs headless: `craic score`, `craic mask`, `craic align`, `craic trim` and

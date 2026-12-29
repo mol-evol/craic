@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <title>CRAIC viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Open a CRAIC recipe and watch its alignment being made, one step at a time.">
+<meta name="description" content="Reconstruct the process of making an alignment from its CRAIC recipe.">
 <meta name="author" content="James McInerney">
 <meta name="theme-color" content="#14181d">
 <link rel="canonical" href="https://mol-evol.github.io/craic/viewer/">
 <meta property="og:title" content="CRAIC viewer, by James McInerney">
-<meta property="og:description" content="Open a CRAIC recipe and watch its alignment being made, one step at a time.">
+<meta property="og:description" content="Reconstruct the process of making an alignment from its CRAIC recipe.">
 <meta property="og:url" content="https://mol-evol.github.io/craic/viewer/">
 <meta property="og:image" content="https://mol-evol.github.io/craic/assets/viewer-nucleotide.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -48,7 +48,7 @@ h1, h2, h3 { font-family: var(--title-face); font-weight: 700; line-height: 1.05
 .bar a:hover { text-decoration: underline; }
 #hero { display: block; width: 100%; height: min(44vh, 380px); }
 .intro { padding: 20px 20px 0; }
-.intro h1 { font-size: clamp(42px, 12vw, 76px); letter-spacing: -.01em; max-width: 9em; }
+.intro h1 { font-size: clamp(32px, 9vw, 58px); letter-spacing: -.01em; max-width: 14em; }
 .intro p { margin-top: 14px; max-width: 34em; color: var(--quiet); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
 .main-action { background: var(--brass); color: #1d1604; font-weight: 700; padding: 13px 22px; border-radius: 999px; }
@@ -174,8 +174,8 @@ h1, h2, h3 { font-family: var(--title-face); font-weight: 700; line-height: 1.05
   <div class="bar"><strong>CRAIC viewer</strong><p><a href="https://mol-evol.github.io/">James McInerney</a><a href="https://bsky.app/profile/jomcinerney.bsky.social">@jomcinerney.bsky.social</a></p></div>
   <button id="hero" aria-label="Play the example"><canvas></canvas></button>
   <div class="intro">
-    <h1>Watch an alignment being made</h1>
-    <p>A CRAIC recipe holds the sequences and every step that aligned them. Open one to rebuild its alignment here and play the steps back.</p>
+    <h1>CRAIC: reconstruct the process of making an alignment</h1>
+    <p>CRAIC recipes record the alignment and the steps for its construction. Open one to rebuild its alignment here and play the steps back.</p>
     <div class="actions">
       <button class="main-action" id="try">Play the example</button>
       <button class="other-action" id="open">Open a .craic.txt file</button>
@@ -196,7 +196,7 @@ h1, h2, h3 { font-family: var(--title-face); font-weight: 700; line-height: 1.05
 <template id="credit">
   <canvas class="peptide" role="img" aria-label="James McInerney, spelled in amino acids"></canvas>
   <h2>Made by James McInerney</h2>
-  <p>Professor of Evolutionary Biology, University of Liverpool</p>
+  <p>Professor of Evolutionary Biology</p>
   <ul class="elsewhere">
     <li><a rel="me" href="https://bsky.app/profile/jomcinerney.bsky.social"><strong>Bluesky</strong> @jomcinerney.bsky.social</a></li>
     <li><a href="https://mol-evol.github.io/"><strong>Website</strong> mol-evol.github.io</a></li>
@@ -205,7 +205,7 @@ h1, h2, h3 { font-family: var(--title-face); font-weight: 700; line-height: 1.05
     <li><a href="https://orcid.org/0000-0003-1885-2503"><strong>ORCID</strong> 0000-0003-1885-2503</a></li>
   </ul>
   <h3>CRAIC</h3>
-  <p>The desktop program that makes these recipes is free and open source. <a href="https://mol-evol.github.io/craic/">Get CRAIC</a></p>
+  <p>The CRAIC desktop program is free and open source and generates these recipes: <a href="https://mol-evol.github.io/craic/">Get CRAIC</a>.</p>
   <h3>Citation</h3>
   <p class="citation">McInerney JO. 2026. CRAIC: interactive interrogation of multiple sequence alignment uncertainty. bioRxiv 2026.10.01.756022. <a href="https://doi.org/10.64898/2026.10.01.756022">https://doi.org/10.64898/2026.10.01.756022</a></p>
   <p><button class="other-action" data-copy>Copy the citation</button></p>

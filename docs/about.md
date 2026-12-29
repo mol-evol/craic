@@ -2,8 +2,7 @@
 
 ## Author
 
-CRAIC is written and maintained by **[James McInerney](https://mol-evol.github.io/)**,
-Department of Evolution, Ecology and Behaviour, University of Liverpool
+CRAIC is written and maintained by **[James McInerney](https://mol-evol.github.io/)**
 ([ORCID 0000-0003-1885-2503](https://orcid.org/0000-0003-1885-2503)).
 
 More of his software and research is at **<https://mol-evol.github.io/>**.
