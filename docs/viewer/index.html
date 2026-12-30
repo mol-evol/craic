@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<base target="_blank">
 <title>CRAIC viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Reconstruct the process of making an alignment from its CRAIC recipe.">
@@ -1124,8 +1125,8 @@ function writeCard() {
   const post = () => `https://bsky.app/intent/compose?text=${encodeURIComponent(`${blurb()} ${address()}`)}`;
   links.append(make("button", "Save a picture", { onclick: savePicture }),
     make("button", "Download this step as FASTA", { onclick: download }),
-    make("a", "Post on Bluesky", { href: "https://bsky.app", target: "_blank", rel: "noopener", onclick() { this.href = post(); } }));
-  if (record) links.append(make("a", `doi.org/${record.doi}`, { href: `https://doi.org/${record.doi}`, target: "_blank", rel: "noopener" }));
+    make("a", "Post on Bluesky", { href: "https://bsky.app", onclick() { this.href = post(); } }));
+  if (record) links.append(make("a", `doi.org/${record.doi}`, { href: `https://doi.org/${record.doi}` }));
   const about = [recipe.made && `Recorded by ${recipe.made.replace(/ (\d{4}-\d\d-\d\d)$/, " on $1")}.`,
                  matches ? "The rebuilt alignment is the one the recipe recorded." : "The rebuilt alignment is not the one the recipe recorded."];
   card.replaceChildren(list, offered, make("h3", "This step in the file"), line, make("h3", "This alignment"),
@@ -1181,7 +1182,7 @@ async function hand(blob, name) {
     try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
   }
   const url = URL.createObjectURL(blob);
-  make("a", "", { href: url, download: name }).click();
+  make("a", "", { href: url, download: name, target: "_self" }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 const fileName = kind => {
